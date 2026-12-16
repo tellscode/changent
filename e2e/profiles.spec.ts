@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import { P1, P2, apiJson, createItemViaApi, csrfToken, expectNoSeriousAccessibilityViolations, uniqueName } from './helpers';
+import { P1, P2, apiJson, createItemViaApi, csrfToken, expectNoSeriousAccessibilityViolations, uniqueName, resolveDriftIfNeeded } from './helpers';
 
 async function clearProject(request: APIRequestContext, token: string, projectId: string) {
   let state = await apiJson<{ token: string; current: { refs: Array<{ itemId: string }> }; autoApply: boolean }>(
@@ -21,6 +21,7 @@ async function clearProject(request: APIRequestContext, token: string, projectId
       autoApply: false,
     });
   }
+  await resolveDriftIfNeeded(request, token, projectId);
 }
 
 test('creates/renames/clones/archives profiles, edits templates without changing live files, and applies with confirmation', async ({ page, request }) => {

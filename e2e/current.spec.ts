@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import { P1, P2, apiJson, createItemViaApi, csrfToken, expectNoSeriousAccessibilityViolations, uniqueName } from './helpers';
+import { P1, P2, apiJson, createItemViaApi, csrfToken, expectNoSeriousAccessibilityViolations, uniqueName, resolveDriftIfNeeded } from './helpers';
 
 async function clearProject(request: APIRequestContext, token: string, projectId: string) {
   let state = await apiJson<{ token: string; current: { refs: Array<{ itemId: string }> }; autoApply: boolean }>(
@@ -27,6 +27,7 @@ async function clearProject(request: APIRequestContext, token: string, projectId
     );
     void res;
   }
+  await resolveDriftIfNeeded(request, token, projectId);
 }
 
 test('toggles Current items, saves a profile, applies manually, honors auto-apply, and shows reload guidance', async ({ page, request }) => {

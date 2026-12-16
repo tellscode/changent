@@ -782,7 +782,7 @@
       "id": "F-046",
       "phase": 6,
       "title": "Build history, rollback, restore, and drift-resolution UI",
-      "status": "todo",
+      "status": "done",
       "depends_on": [
         "F-043",
         "F-044",

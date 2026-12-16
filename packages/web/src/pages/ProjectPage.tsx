@@ -16,7 +16,9 @@ import {
 } from '../api';
 import { Link, navigate, type Route } from '../router';
 import { Badge, Button, Dialog, ErrorBanner, Field, Notice, Spinner } from '../ui';
-import { statusLabel } from '../format';
+import { makeIdempotencyKey, statusLabel } from '../format';
+import { ProjectHistoryView } from './ProjectHistoryView';
+import { ProfileHistoryDialog } from '../components/ProfileHistoryDialog';
 
 const CATEGORIES: ItemCategory[] = ['config', 'context', 'skill', 'agent'];
 const CATEGORY_LABEL: Record<ItemCategory, string> = {
@@ -25,11 +27,6 @@ const CATEGORY_LABEL: Record<ItemCategory, string> = {
   skill: 'Skills',
   agent: 'Agents',
 };
-
-export function makeIdempotencyKey(prefix: string): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return `${prefix}-${crypto.randomUUID()}`;
-  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-}
 
 export interface BlockerDetails {
   conflicts: Array<{ key: string; blocks: Array<{ itemId: string; slug: string; displayName?: string }> }>;
@@ -354,15 +351,25 @@ export function ProjectPage(props: {
               await refreshAll();
             }}
             onError={(err) => setError(err)}
+            onProfileRestored={async (message) => {
+              setNotice(message);
+              await refreshAll();
+            }}
           />
         ) : (
           <Spinner label="Loading profile" />
         )
       ) : (
-        <div className="panel">
-          <h2>Project history</h2>
-          <p className="muted">History, snapshots, rollback, and drift resolution are available from this route.</p>
-        </div>
+        <ProjectHistoryView
+          projectId={project.id}
+          state={state}
+          status={status}
+          onOpenDrift={() => setDriftDialogOpen(true)}
+          onRestored={async (message) => {
+            setNotice(message);
+            await refreshAll();
+          }}
+        />
       )}
 
       {saveProfileOpen && state ? (
@@ -723,8 +730,10 @@ function ProfileWorkspace(props: {
   onArchive: () => void;
   onApplied: (message: string) => Promise<void> | void;
   onError: (error: unknown) => void;
+  onProfileRestored: (message: string) => Promise<void> | void;
 }) {
   const { profile } = props.profileView;
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [preview, setPreview] = useState<ProfileApplyPreview | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
@@ -785,6 +794,7 @@ function ProfileWorkspace(props: {
             {profile.description ? <p className="muted">{profile.description}</p> : null}
           </div>
           <div className="inline-actions">
+            <Button onClick={() => setHistoryOpen(true)}>Profile history</Button>
             <Button onClick={props.onRename}>Rename</Button>
             <Button onClick={props.onClone}>Clone</Button>
             <Button variant="danger" onClick={props.onArchive}>
@@ -868,6 +878,13 @@ function ProfileWorkspace(props: {
           Other projects are not changed. After apply, OpenCode must reload or restart; a running session is not switched automatically.
         </p>
       </Dialog>
+      {historyOpen ? (
+        <ProfileHistoryDialog
+          profile={profile}
+          onClose={() => setHistoryOpen(false)}
+          onRestored={(message) => props.onProfileRestored(message)}
+        />
+      ) : null}
     </div>
   );
 }
@@ -1050,6 +1067,7 @@ export function DriftResolutionDialog(props: {
 }) {
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<'overwrite' | 'restore_last_applied' | null>(null);
   const entries = props.drift.entries;
 
   async function resolve(action: 'overwrite' | 'restore_last_applied' | 'cancel' | 'edit') {
@@ -1076,35 +1094,52 @@ export function DriftResolutionDialog(props: {
       title="Resolve external changes"
       onClose={props.onClose}
       footer={
-        <>
-          <Button
-            busy={busy}
-            onClick={() => void resolve('cancel')}
-          >
-            Cancel / edit Current
-          </Button>
-          <Button busy={busy} onClick={() => void resolve('restore_last_applied')}>
-            Restore last applied
-          </Button>
-          <Button variant="primary" busy={busy} onClick={() => void resolve('overwrite')}>
-            Overwrite with app state
-          </Button>
-        </>
+        confirmAction ? (
+          <>
+            <Button onClick={() => setConfirmAction(null)}>Back</Button>
+            <Button variant="primary" busy={busy} onClick={() => void resolve(confirmAction)}>
+              {confirmAction === 'overwrite' ? 'Capture pre-image and overwrite' : 'Capture pre-image and restore last applied'}
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button busy={busy} onClick={() => void resolve('cancel')}>
+              Cancel / edit Current
+            </Button>
+            <Button busy={busy} onClick={() => setConfirmAction('restore_last_applied')}>
+              Restore last applied
+            </Button>
+            <Button variant="primary" busy={busy} onClick={() => setConfirmAction('overwrite')}>
+              Overwrite with app state
+            </Button>
+          </>
+        )
       }
     >
       {error ? <ErrorBanner error={error} /> : null}
-      <p>
-        These managed paths differ from the last applied snapshot. Choose an explicit resolution; nothing changes until you confirm.
-      </p>
-      <ul className="simple-list">
-        {entries.length === 0
-          ? props.drift.paths.map((path) => (
-              <li key={path}>
-                <span className="mono small">{path}</span>
-                <Badge tone="warn">changed</Badge>
-              </li>
-            ))
-          : entries.map((entry) => (
+      {confirmAction ? (
+        <>
+          <h3>{confirmAction === 'overwrite' ? 'Confirm overwrite with app state' : 'Confirm restore last applied'}</h3>
+          <p>
+            The following affected paths will be replaced with the desired app state: <strong>{props.drift.paths.join(', ')}</strong>.
+          </p>
+          <p>
+            Changent will first <strong>capture an encrypted pre-image</strong> of existing changed/added regular files before modifying
+            them. Missing files have no pre-image. Symlinks are never followed, and unmanaged paths outside managed trees stay untouched.
+          </p>
+          {confirmAction === 'restore_last_applied' ? (
+            <p className="muted">
+              Restore last applied rebuilds the previous successful applied file set with current credential values. If a required
+              credential is missing, the restore is blocked and names the key without changing the target.
+            </p>
+          ) : (
+            <p className="muted">
+              Overwrite re-applies the current saved desired state. Drift pre-image bytes are encrypted safety backups and are never exposed
+              through the API.
+            </p>
+          )}
+          <ul className="simple-list">
+            {entries.map((entry) => (
               <li key={`${entry.path}:${entry.kind}`}>
                 <span>
                   <span className="mono small">{entry.path}</span>
@@ -1113,11 +1148,37 @@ export function DriftResolutionDialog(props: {
                 <Badge tone={entry.kind === 'missing' ? 'warn' : 'bad'}>{entry.kind.replace('_', ' ')}</Badge>
               </li>
             ))}
-      </ul>
-      <Notice tone="info">
-        Overwrite and Restore last applied capture an encrypted pre-image of existing changed files before modifying them. Unmanaged paths
-        stay untouched, and symbolic links are never followed. Cancel / edit Current leaves the target files untouched.
-      </Notice>
+          </ul>
+        </>
+      ) : (
+        <>
+          <p>
+            These managed paths differ from the last applied snapshot. Choose an explicit resolution; nothing changes until you confirm.
+          </p>
+          <ul className="simple-list">
+            {entries.length === 0
+              ? props.drift.paths.map((path) => (
+                  <li key={path}>
+                    <span className="mono small">{path}</span>
+                    <Badge tone="warn">changed</Badge>
+                  </li>
+                ))
+              : entries.map((entry) => (
+                  <li key={`${entry.path}:${entry.kind}`}>
+                    <span>
+                      <span className="mono small">{entry.path}</span>
+                      {entry.note ? <span className="muted small"> — {entry.note}</span> : null}
+                    </span>
+                    <Badge tone={entry.kind === 'missing' ? 'warn' : 'bad'}>{entry.kind.replace('_', ' ')}</Badge>
+                  </li>
+                ))}
+          </ul>
+          <Notice tone="info">
+            Overwrite and Restore last applied capture an encrypted pre-image of existing changed files before modifying them. Unmanaged paths
+            stay untouched, and symbolic links are never followed. Cancel / edit Current leaves the target files untouched.
+          </Notice>
+        </>
+      )}
     </Dialog>
   );
 }

@@ -39,6 +39,7 @@ writeFileSync(
 const masterKeyPath = join(workspace, 'master.key');
 writeFileSync(masterKeyPath, randomBytes(32), { mode: 0o600 });
 chmodSync(masterKeyPath, 0o600);
+writeFileSync('/tmp/opencode/changent-e2e-workspace.json', JSON.stringify({ workspace, dataDir, targetsRoot, manifestPath, masterKeyPath }), { mode: 0o644 });
 
 function makeZip(entries) {
   return new Promise((resolvePromise, rejectPromise) => {

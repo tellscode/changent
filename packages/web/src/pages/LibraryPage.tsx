@@ -620,6 +620,19 @@ function VersionHistoryDialog(props: { item: ItemSummary; onClose: () => void; o
   const [versions, setVersions] = useState<ItemVersionSummary[] | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [itemDetail, setItemDetail] = useState<ItemDetail | null>(null);
+  const [confirmVersion, setConfirmVersion] = useState<ItemVersionSummary | null>(null);
+  const [restoring, setRestoring] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  async function load() {
+    try {
+      const [list, detail] = await Promise.all([api.listItemVersions(props.item.id), api.getItem(props.item.id)]);
+      setVersions(list);
+      setItemDetail(detail);
+    } catch (err) {
+      setError(err);
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -637,23 +650,90 @@ function VersionHistoryDialog(props: { item: ItemSummary; onClose: () => void; o
     };
   }, [props.item.id]);
 
+  async function restore(version: ItemVersionSummary) {
+    if (!itemDetail) return;
+    setRestoring(true);
+    setError(null);
+    try {
+      const restored = await api.restoreItemVersion(props.item.id, {
+        versionId: version.id,
+        expectedToken: itemDetail.token,
+      });
+      const transitions: string[] = [];
+      try {
+        const projects = await api.listProjects();
+        for (const project of projects) {
+          const state = await api.getProjectState(project.id);
+          const ref = state.refStates.find((r) => r.itemId === props.item.id);
+          if (ref) {
+            transitions.push(ref.pinned ? `${project.name} (pinned — unchanged)` : `${project.name} (unpinned — pending update / auto-apply)`);
+          }
+        }
+      } catch {
+        // Affected transition summary is informational.
+      }
+      setNotice(
+        `Restored version ${version.versionNumber} as new latest version ${restored.latestVersionNumber}. Older versions remain immutable. ${
+          transitions.length > 0 ? `Project transitions: ${transitions.join(', ')}.` : 'No project currently references this item.'
+        }`,
+      );
+      setConfirmVersion(null);
+      await load();
+      props.onRestored();
+    } catch (err) {
+      setError(err);
+    } finally {
+      setRestoring(false);
+    }
+  }
+
   return (
     <Dialog open wide title={`History — ${props.item.displayName}`} onClose={props.onClose} footer={<Button onClick={props.onClose}>Close</Button>}>
       {error ? <ErrorBanner error={error} /> : null}
+      {notice ? (
+        <Notice tone="good" title="Item restored">
+          {notice}
+        </Notice>
+      ) : null}
       {!versions && !error ? <Spinner label="Loading versions" /> : null}
       {versions ? (
         <ul className="history-list">
-          {versions.map((version) => (
-            <li className="history-entry" key={version.id}>
-              <div className="history-head">
-                <strong>Version {version.versionNumber}</strong>
-                <span className="muted small">{formatTime(version.createdAt)}</span>
-              </div>
-              <p className="muted small mono">Hash {version.contentHash.slice(0, 12)}…</p>
-              {version.restoredFrom ? <Badge tone="info">Restored from an earlier version</Badge> : null}
-              {itemDetail?.latestVersionId === version.id ? <Badge tone="good">Latest</Badge> : null}
-            </li>
-          ))}
+          {versions.map((version) => {
+            const isLatest = itemDetail?.latestVersionId === version.id;
+            const canRestore = !isLatest && !itemDetail?.archivedAt;
+            return (
+              <li className="history-entry" key={version.id}>
+                <div className="history-head">
+                  <strong>Version {version.versionNumber}</strong>
+                  <span className="muted small">{formatTime(version.createdAt)}</span>
+                </div>
+                <p className="muted small mono">Hash {version.contentHash.slice(0, 12)}…</p>
+                <div className="inline-actions">
+                  {version.restoredFrom ? <Badge tone="info">Restored from an earlier version</Badge> : null}
+                  {isLatest ? <Badge tone="good">Latest</Badge> : null}
+                  {canRestore && confirmVersion?.id !== version.id ? (
+                    <Button onClick={() => setConfirmVersion(version)}>Restore version</Button>
+                  ) : null}
+                  {itemDetail?.archivedAt && !isLatest ? <Badge tone="warn">Archived — restore unavailable</Badge> : null}
+                </div>
+                {confirmVersion?.id === version.id ? (
+                  <div className="notice notice-warn" role="region" aria-label="Confirm item version restore">
+                    <p>
+                      Restore version {version.versionNumber} as a new latest version? Older and newer versions stay immutable in history.
+                      Unpinned project references become pending updates (or auto-apply); pinned references stay unchanged. Profiles follow the
+                      item&apos;s new latest version when next applied.
+                    </p>
+                    <div className="inline-actions">
+                      <Button onClick={() => setConfirmVersion(null)}>Cancel</Button>
+                      <Button variant="primary" busy={restoring} onClick={() => void restore(version)}>
+                        Confirm version restore
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
+              </li>
+            );
+          })}
         </ul>
       ) : null}
       {props.item.provenance ? (
