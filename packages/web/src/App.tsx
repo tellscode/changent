@@ -192,7 +192,7 @@ export function App() {
         </div>
       ) : null}
 
-      <div id="main-content" className="page-container" tabIndex={-1}>
+      <main id="main-content" className="page-container" tabIndex={-1}>
         {loading && !data ? (
           <div className="page-loading">
             <Spinner label="Loading Changent" />
@@ -222,7 +222,7 @@ export function App() {
             )}
           </ErrorBoundary>
         ) : null}
-      </div>
+      </main>
 
       <Dialog
         open={aboutOpen}

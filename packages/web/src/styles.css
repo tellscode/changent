@@ -318,3 +318,14 @@ input:disabled, textarea:disabled, select:disabled { opacity: 0.6; }
 .usage-list { margin-top: 0.3rem; }
 .credential-card { display: flex; flex-direction: column; }
 .credential-card .card-actions { margin-top: auto; padding-top: 0.75rem; }
+.help-list { margin: 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: 0.45rem; }
+.help-list li { overflow-wrap: anywhere; }
+.simple-list li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.dialog-body { max-height: calc(100vh - 11rem); overflow-y: auto; }
+@media (max-width: 560px) {
+  .dialog-body { max-height: calc(100vh - 8rem); }
+  .page-header .inline-actions { width: 100%; }
+  .page-header .inline-actions .btn { flex: 1 1 auto; }
+  .card-title-row { flex-wrap: wrap; }
+  .history-head { flex-wrap: wrap; }
+}

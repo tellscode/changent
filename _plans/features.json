@@ -812,7 +812,7 @@
       "id": "F-047",
       "phase": 6,
       "title": "Finish onboarding, Access & Help, responsive states, and accessibility",
-      "status": "todo",
+      "status": "done",
       "depends_on": [
         "F-040",
         "F-044",

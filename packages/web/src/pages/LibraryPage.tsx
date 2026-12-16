@@ -195,8 +195,19 @@ export function LibraryPage(props: { projects: ProjectSummaryWithAvailability[];
 
       {!items && !error ? <Spinner label="Loading library" /> : null}
       {items && filtered.length === 0 ? (
-        <EmptyState title={items.length === 0 ? 'No library items yet' : 'No items match these filters'}>
-          {items.length === 0 ? 'Create an authored config block, context document, or agent to get started.' : 'Adjust the search or category filter.'}
+        <EmptyState
+          title={items.length === 0 ? 'No library items yet' : 'No items match these filters'}
+          action={
+            items.length === 0 ? (
+              <Button variant="primary" onClick={() => setEditor({ mode: 'create' })}>
+                Create first item
+              </Button>
+            ) : null
+          }
+        >
+          {items.length === 0
+            ? 'Create an authored config block, context document, or agent, or upload/import a skill bundle to get started.'
+            : 'Adjust the search or category filter.'}
         </EmptyState>
       ) : null}
 

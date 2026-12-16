@@ -9,6 +9,7 @@ import {
 } from '../api';
 import { Badge, Button, Dialog, EmptyState, ErrorBanner, Notice, Spinner } from '../ui';
 import { formatTime, makeIdempotencyKey } from '../format';
+import { Link } from '../router';
 import { HighlightedText } from '../components/HighlightedText';
 
 interface TimelineEntry {
@@ -145,7 +146,16 @@ export function ProjectHistoryView(props: {
       {error ? <ErrorBanner error={error} onRetry={() => void load()} /> : null}
       {!history && !error ? <Spinner label="Loading history" /> : null}
       {history && timeline.length === 0 ? (
-        <EmptyState title="No project history yet">Apply Current or save a profile application to create the first snapshot.</EmptyState>
+        <EmptyState
+          title="No project history yet"
+          action={
+            <Link to={`/projects/${encodeURIComponent(props.projectId)}/current`} className="btn btn-primary">
+              Go to Current and apply
+            </Link>
+          }
+        >
+          Apply Current or apply a profile to create the first snapshot.
+        </EmptyState>
       ) : null}
 
       {timeline.length > 0 ? (
