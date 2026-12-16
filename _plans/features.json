@@ -74,7 +74,7 @@
       "id": "F-002",
       "phase": 0,
       "title": "Build the host access manifest, generator, and container isolation",
-      "status": "todo",
+      "status": "done",
       "depends_on": [
         "F-001"
       ],
