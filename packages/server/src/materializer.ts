@@ -121,6 +121,7 @@ export interface MaterializationResult {
   managedEntries: ManagedEntry[];
   resolvedItemVersions: ResolvedItemVersionRecord[];
   configManagedNext: boolean;
+  preimageIds: string[];
 }
 
 export interface RecoveryResult {
@@ -319,6 +320,61 @@ export class Materializer {
     return walk(dirAbs);
   }
 
+  /** Non-mutating ownership/target preflight for profile apply and UI checks. */
+  preflightManifest(projectId: string, manifest: CompiledManifest, options: MaterializeOptions = {}): { takeoverRequired: boolean } {
+    if (this.recoveryRequired(projectId).required) {
+      throw new RecoveryRequiredError();
+    }
+    if (this.activeJournal(projectId)) {
+      throw new RecoveryRequiredError('Project has an unfinished apply journal that must be recovered first');
+    }
+    const resolution = this.resolver.requireAvailable(projectId);
+    const targetRoot = resolution.targetRoot;
+    const journal = journalManifestFromCompiled(manifest);
+    const managedExisting = new Map(this.managedEntries(projectId).map((entry) => [entry.path, entry]));
+    const managedPathSet = new Set(managedExisting.keys());
+    const desiredPaths = new Set([...journal.files.map((f) => f.path), ...journal.directories.map((d) => d.path)]);
+    let takeoverRequired = false;
+    for (const file of journal.files) {
+      const liveAbs = safeJoin(targetRoot, file.path);
+      this.assertNoSymlinkInChain(targetRoot, file.path);
+      const st = lstatOrNull(liveAbs);
+      if (!st) continue;
+      if (st.isSymbolicLink()) throw new TargetUnavailableError('Symbolic link is refused at managed path', { path: file.path });
+      if (managedExisting.has(file.path)) {
+        if (st.isDirectory() && !this.allTreePathsManaged(liveAbs, targetRoot, managedPathSet)) {
+          throw new AppError('unmanaged_collision', `Managed directory contains unmanaged entries: ${file.path}`, 409, { path: file.path });
+        }
+        continue;
+      }
+      if (file.path === 'opencode.json' && st.isFile() && options.takeoverConfig) {
+        takeoverRequired = true;
+        continue;
+      }
+      throw new AppError('unmanaged_collision', `Unmanaged path blocks apply: ${file.path}`, 409, {
+        path: file.path,
+        ...(file.path === 'opencode.json' ? { requiresTakeover: true } : {}),
+      });
+    }
+    for (const dir of journal.directories) {
+      const liveAbs = safeJoin(targetRoot, dir.path);
+      this.assertNoSymlinkInChain(targetRoot, dir.path);
+      const st = lstatOrNull(liveAbs);
+      if (!st) continue;
+      if (st.isSymbolicLink()) throw new TargetUnavailableError('Symbolic link is refused at managed path', { path: dir.path });
+      if (!st.isDirectory() && !managedExisting.has(dir.path)) {
+        throw new AppError('unmanaged_collision', `Unmanaged path blocks apply: ${dir.path}`, 409, { path: dir.path });
+      }
+    }
+    for (const entry of managedExisting.values()) {
+      if (desiredPaths.has(entry.path)) continue;
+      this.assertNoSymlinkInChain(targetRoot, entry.path);
+      const st = lstatOrNull(safeJoin(targetRoot, entry.path));
+      if (st?.isSymbolicLink()) throw new TargetUnavailableError('Symbolic link is refused at managed path', { path: entry.path });
+    }
+    return { takeoverRequired };
+  }
+
   async apply(projectId: string, manifest: CompiledManifest, options: MaterializeOptions = {}): Promise<MaterializationResult> {
     return this.withLock(projectId, () => this.applyLocked(projectId, manifest, options));
   }
@@ -514,6 +570,7 @@ export class Materializer {
       managedEntries: nextManaged,
       resolvedItemVersions: journal.resolvedItemVersions,
       configManagedNext: journal.configManagedNext,
+      preimageIds: baselinePreimageId ? [baselinePreimageId] : [],
       ...result,
     };
   }

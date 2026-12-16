@@ -4,9 +4,9 @@
 | --- | --- |
 | Plan | [`SPEC.md`](./SPEC.md) / [`features.json`](./features.json) / [`PROMPT.md`](./PROMPT.md) |
 | Last updated | 2026-12-16 |
-| Overall | **15 / 35 features done** |
+| Overall | **16 / 35 features done** |
 | Current focus | None |
-| Next eligible feature | **F-024 — Implement the apply engine and auto-apply queue** |
+| Next eligible feature | **F-025 — Implement drift detection and guarded resolution** |
 
 `features.json` is the authoritative state for each feature. This file records the current focus, evidence, verification history, decisions, blockers, and counts. Counts here must always match the JSON.
 
@@ -18,15 +18,16 @@
 | 1 | Persistence and history | 2 | 2 |
 | 2 | Library, profiles, and project state | 5 | 5 |
 | 3 | Credentials | 2 | 2 |
-| 4 | Compilation, apply, and rollback | 2 | 6 |
+| 4 | Compilation, apply, and rollback | 3 | 6 |
 | 5 | Imports | 0 | 1 |
 | 6 | User interface | 0 | 8 |
 | 7 | Verification and operator delivery | 0 | 2 |
 | 8 | Promotional website, open-source release, and final closure | 0 | 5 |
-| **Total** | | **15** | **35** |
+| **Total** | | **16** | **35** |
 
 ## Completed
 
+- **F-024 — Apply engine and auto-apply queue.** Added migration for redacted `apply_snapshots` and `apply_operations`, materializer preflight method, change events from Library/Vault/Project services, and `ApplyEngine` with per-project serialization, explicit apply, profile apply (confirmation gate, preflight compile + ownership preflight before replacing Current, latest refs/pin removal, applies regardless of auto-apply, records source profile), snapshot recording of resolved item versions/file hashes/modes/secret flags/preimage IDs and unresolved template blob hashes, append-only `apply.succeeded` revisions, redacted failed/blocked operation logs, idempotency-key replay, bounded snapshot/operation listings, truthful apply status (applied/pending/blocked/recovery_required/target_unavailable), serialized concurrent applies, coalesced auto-apply triggers for item/credential/Current/auto-apply-enable changes with per-project failure isolation, and startup recovery hook. Added `/api/projects/:projectId/apply`, profile-apply, apply-status, snapshots, and operations routes with required idempotency keys; auto-apply API waits for attempted apply and returns status. Tests cover all triggers, independence, coalescing, profile preflight atomicity, idempotency/replay, concurrency, recovery-blocked, takeover, redaction, and HTTP API.
 - **F-023 — Managed ownership, staging, journaling, and crash recovery.** Added migrations for `managed_entries`, encrypted `pre_images`, and `apply_journals`; `PreImageStore` (AES-256-GCM opaque content-addressed pre-images, server-only reveal, metadata-only listing); and `Materializer` with per-project locking, symlink refusal, unmanaged collision checks, explicit config takeover capturing encrypted baseline before first write, ownership-aware next-managed/stale records, owner-only in-target staging/backup dirs, fsynced staged files, durable SQLite commit point, idempotent roll-forward replacement/removal/verification, stale managed file/empty-dir cleanup preserving unmanaged siblings, mode management (0600/0700 secret trees, 0755 executable, safe write bits), journal discard before commit, startup `recoverAll`, stale staging reconciliation, and `recovery_required` handling. Wired into services/startup and compiler preview managed-file/config state. Tests cover ownership/unmanaged preservation, config takeover baseline encryption/plaintext scan, collisions/symlinks, stale skill/agent/context removal with unmanaged siblings, mode transitions, every pre/post-commit fault stage with restart recovery, crash-during-recovery idempotence, unrecoverable journals, and orphan staging cleanup.
 - **F-022 — Deterministic compilation, conflict detection, and preview.** Added pure `Compiler` over Current refs and an injected repository/resolver: resolves pinned or latest-at-start item versions, validates all item categories (archived/missing content, config keys, agent frontmatter, SKILL.md metadata/path safety), detects duplicate root config keys naming every conflicting block (case-sensitive, no merge/last-wins), generates sorted `instructions` paths, sorts JSON keys recursively with two-space pretty output and trailing newline, applies empty-config/managed-config write rules, resolves credentials structurally with all issues collected, produces deterministic sorted file/directory manifests with resolved and logical hashes/templates and secret/executable modes, and preserves binaries untouched. `buildPreview` emits logical manifests/diffs without resolved secret values or resolved content hashes for secret-bearing files. Added `CompilerService` adapter over Library/VersionStore/blob/vault plus `/api/projects/:projectId/compile-preview`. Tests cover determinism, conflicts, pins, missing credentials/malformed placeholders, mode rules, binary bypass, preview redaction/diff, and zero database/target side effects.
 - **F-021 — Placeholder parsing, credential resolution, and redaction rules.** Added shared single-pass placeholder grammar (`placeholders.ts`) supporting `{{secret:name}}` (letter-first, max 128, case-sensitive), `{{{{secret:name}}}}` literal escapes, malformed/unclosed diagnostics without values, and non-recursive rendering. `SecretResolver` resolves UTF-8 text, JSON string nodes/keys (structural escaping for quotes/newlines), and skips binary buffers; project override precedes global; collects missing/malformed/errors with never-value diagnostics, maps vault unavailability separately, marks secret-bearing outputs, and never produces previews with resolved content. Tests are table-driven over grammar edge cases, multi-error collection, binary bypass, quotes/newlines, credential values resembling placeholders, sentinel absence from errors/previews/revisions/API metadata, and override precedence with the real vault.
@@ -55,6 +56,8 @@ _None._
 
 | Date | Feature | Command | Result |
 | --- | --- | --- | --- |
+| 2026-12-16 | F-024 | `npm run test -w @changent/server` | Pass (85 tests incl. 7 apply-engine tests: explicit/snapshots/replay, takeover, profile apply/preflight atomicity, auto triggers/isolation, coalescing/concurrency, recovery status, HTTP idempotency) |
+| 2026-12-16 | F-024 | `npm run lint && npm run typecheck && npm run test && npm run build` | Pass |
 | 2026-12-16 | F-023 | `npm run test -w @changent/server` | Pass (78 tests incl. 9 materializer tests: takeover/collisions/symlinks, modes/skills/stale cleanup, pre/post-commit crash recovery at every stage, recovery idempotence, unrecoverable journal, orphan cleanup) |
 | 2026-12-16 | F-023 | `npm run lint && npm run typecheck && npm run test && npm run build` | Pass |
 | 2026-12-16 | F-022 | `npm run test -w @changent/server` | Pass (69 tests incl. 7 compiler tests: determinism/order, config/empty rules, conflicts/case, pins/archived/missing, credential/malformed collection, skill modes/binary, preview zero side effects) |

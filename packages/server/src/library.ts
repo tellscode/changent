@@ -15,6 +15,7 @@ import {
   type UpdateItemInput,
 } from '@changent/shared';
 import { validateAgentMarkdown } from './agent-validation.js';
+import type { ApplyTriggerEvent } from './apply-events.js';
 import { AppError, NotFoundError, ValidationError } from './errors.js';
 import { staleState, validation } from './http-errors.js';
 import type { RevisionService, VersionRecord, VersionStore } from './revisions.js';
@@ -64,6 +65,8 @@ function categoryLabel(category: string): string {
 }
 
 export class LibraryService {
+  onChange?: (event: ApplyTriggerEvent) => void;
+
   constructor(
     private readonly database: MetadataDatabase,
     private readonly blobs: BlobStore,
@@ -400,7 +403,7 @@ export class LibraryService {
     } else {
       throw validation('Skill bundle edits are performed through bundle file operations');
     }
-    return this.database.transaction(() => {
+    const result = this.database.transaction(() => {
       const version = this.versions.append({
         resourceType: 'item',
         resourceId: itemId,
@@ -424,6 +427,8 @@ export class LibraryService {
       });
       return this.getItem(itemId);
     });
+    this.onChange?.({ type: 'item.versioned', itemId });
+    return result;
   }
 
   getVersion(itemId: string, versionId: string): { version: StoredItemVersion; content: Record<string, unknown> } {
@@ -523,7 +528,7 @@ export class LibraryService {
     if (row.archived_at) throw validation('Archived items cannot gain versions');
     const displayName = input.displayName ?? row.display_name;
     const description = input.description === undefined ? row.description : input.description;
-    return this.database.transaction(() => {
+    const result = this.database.transaction(() => {
       const version = this.versions.append({
         resourceType: 'item',
         resourceId: itemId,
@@ -552,6 +557,8 @@ export class LibraryService {
       });
       return this.getItem(itemId);
     });
+    this.onChange?.({ type: 'item.versioned', itemId });
+    return result;
   }
 
   /** Create an item whose content (e.g., skill bundle manifest) was prepared by another service. */
@@ -635,7 +642,7 @@ export class LibraryService {
       displayName,
       ...(description ? { description } : {}),
     };
-    return this.database.transaction(() => {
+    const result = this.database.transaction(() => {
       const version = this.versions.append({
         resourceType: 'item',
         resourceId: itemId,
@@ -659,6 +666,8 @@ export class LibraryService {
       });
       return this.getItem(itemId);
     });
+    this.onChange?.({ type: 'item.versioned', itemId });
+    return result;
   }
 
   latestVersionForInternal(itemId: string): StoredItemVersion {

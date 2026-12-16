@@ -22,6 +22,7 @@ import { registerProfileRoutes } from './routes/profiles.js';
 import { registerProjectStateRoutes } from './routes/projects.js';
 import { registerSecretRoutes } from './routes/secrets.js';
 import { registerCompileRoutes } from './routes/compile.js';
+import { registerApplyRoutes } from './routes/apply.js';
 
 export interface AppOptions {
   version?: string;
@@ -121,6 +122,7 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
     registerProjectStateRoutes(app, services);
     registerSecretRoutes(app, services);
     registerCompileRoutes(app, services);
+    registerApplyRoutes(app, services);
   }
 
   app.get<{ Params: { projectId: string } }>('/api/projects/:projectId/target-status', async (request) => {

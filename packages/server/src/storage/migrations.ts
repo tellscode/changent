@@ -167,4 +167,41 @@ export const MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    version: 7,
+    name: 'apply_snapshots_operations',
+    sql: `
+      CREATE TABLE apply_snapshots (
+        id TEXT PRIMARY KEY,
+        project_id TEXT NOT NULL,
+        current_seq INTEGER NOT NULL,
+        trigger TEXT NOT NULL,
+        source_profile_id TEXT,
+        created_at TEXT NOT NULL,
+        resolved_item_versions_json TEXT NOT NULL,
+        files_json TEXT NOT NULL,
+        directories_json TEXT NOT NULL,
+        preimage_ids_json TEXT NOT NULL DEFAULT '[]',
+        config_managed_next INTEGER NOT NULL
+      );
+      CREATE INDEX idx_apply_snapshots_project ON apply_snapshots(project_id, created_at DESC, id DESC);
+
+      CREATE TABLE apply_operations (
+        id TEXT PRIMARY KEY,
+        project_id TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        trigger TEXT,
+        status TEXT NOT NULL,
+        idempotency_key TEXT,
+        snapshot_id TEXT,
+        revision_seq INTEGER,
+        error_code TEXT,
+        error_message TEXT,
+        created_at TEXT NOT NULL,
+        duration_ms INTEGER NOT NULL,
+        UNIQUE(project_id, idempotency_key)
+      );
+      CREATE INDEX idx_apply_ops_project ON apply_operations(project_id, created_at DESC, id DESC);
+    `,
+  },
 ];

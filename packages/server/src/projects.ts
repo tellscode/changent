@@ -17,6 +17,7 @@ import type { LibraryService } from './library.js';
 import type { ProfileService } from './profiles.js';
 import type { RevisionService } from './revisions.js';
 import type { MetadataDatabase } from './storage/database.js';
+import type { ApplyTriggerEvent } from './apply-events.js';
 
 interface ProjectStateRow {
   project_id: string;
@@ -50,6 +51,8 @@ export function extractCredentialNames(template: string): string[] {
 }
 
 export class ProjectService {
+  onChange?: (event: ApplyTriggerEvent) => void;
+
   constructor(
     private readonly database: MetadataDatabase,
     private readonly revisions: RevisionService,
@@ -218,7 +221,7 @@ export class ProjectService {
       if (index >= 0) refs.splice(index, 1);
       delete baseline[input.itemId];
     }
-    return this.mutate(
+    const state = this.mutate(
       projectId,
       input.expectedToken,
       'current.updated',
@@ -226,6 +229,8 @@ export class ProjectService {
       'UPDATE project_states SET current_json = ?, baseline_json = ?, updated_at = ?, current_seq = ? WHERE project_id = ?',
       [JSON.stringify({ refs }), JSON.stringify(baseline), new Date().toISOString()],
     );
+    if (state.autoApply) this.onChange?.({ type: 'current.changed', projectId });
+    return state;
   }
 
   setPin(projectId: string, rawInput: unknown): ProjectState {
@@ -247,7 +252,7 @@ export class ProjectService {
     const baseline = this.parseBaseline(row);
     baseline[input.itemId] =
       input.versionId ?? this.library.getItem(input.itemId).latestVersionId;
-    return this.mutate(
+    const state = this.mutate(
       projectId,
       input.expectedToken,
       'current.updated',
@@ -255,6 +260,8 @@ export class ProjectService {
       'UPDATE project_states SET current_json = ?, baseline_json = ?, updated_at = ?, current_seq = ? WHERE project_id = ?',
       [JSON.stringify({ refs }), JSON.stringify(baseline), new Date().toISOString()],
     );
+    if (state.autoApply) this.onChange?.({ type: 'current.changed', projectId });
+    return state;
   }
 
   updateToLatest(projectId: string, rawInput: { expectedToken: string; itemId: string }): ProjectState {
@@ -271,7 +278,8 @@ export class ProjectService {
       'UPDATE project_states SET auto_apply = ?, updated_at = ?, current_seq = ? WHERE project_id = ?',
       [input.autoApply ? 1 : 0, new Date().toISOString()],
     );
-    const pendingChanges = state.pendingUpdateCount > 0;
+    const pendingChanges = state.pendingUpdateCount > 0 || (input.autoApply && state.current.refs.length > 0);
+    if (input.autoApply) this.onChange?.({ type: 'auto_apply_enabled', projectId });
     return { state, pendingChanges };
   }
 

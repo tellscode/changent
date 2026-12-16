@@ -34,7 +34,13 @@ export function registerProjectStateRoutes(app: FastifyInstance, services: AppSe
 
   app.post<{ Params: { projectId: string } }>('/api/projects/:projectId/auto-apply', async (request) => {
     const input = SetAutoApplySchema.parse(request.body);
-    return services.projects.setAutoApply(request.params.projectId, input);
+    const result = services.projects.setAutoApply(request.params.projectId, input);
+    if (input.autoApply) await services.applyEngine.waitForProject(request.params.projectId);
+    return {
+      ...result,
+      state: services.projects.getState(request.params.projectId),
+      status: services.applyEngine.getStatus(request.params.projectId),
+    };
   });
 
   app.post<{ Params: { projectId: string } }>('/api/projects/:projectId/save-as-profile', async (request, reply) => {

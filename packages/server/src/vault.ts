@@ -12,6 +12,7 @@ import type { LibraryService } from './library.js';
 import type { RevisionService } from './revisions.js';
 import type { MetadataDatabase } from './storage/database.js';
 import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync } from 'node:fs';
+import type { ApplyTriggerEvent } from './apply-events.js';
 import { dirname } from 'node:path';
 
 export interface VaultStatus {
@@ -56,6 +57,8 @@ function aadFor(scope: CredentialScope, projectId: string, name: string): Buffer
  * mount; plaintext values are returned only by server-side `resolve` methods.
  */
 export class CredentialVault {
+  onChange?: (event: ApplyTriggerEvent) => void;
+
   constructor(
     private readonly database: MetadataDatabase,
     private readonly revisions: RevisionService,
@@ -196,7 +199,7 @@ export class CredentialVault {
     const tag = cipher.getAuthTag();
     const now = new Date().toISOString();
     const existing = this.row(input.scope, projectId || null, input.name);
-    return this.database.transaction(() => {
+    const result = this.database.transaction(() => {
       if (existing) {
         this.database.db
           .prepare(
@@ -234,6 +237,8 @@ export class CredentialVault {
       });
       return this.summary(this.row(input.scope, projectId || null, input.name)!);
     });
+    this.onChange?.({ type: 'credential.changed', name: input.name });
+    return result;
   }
 
   deleteCredential(input: { name: string; scope?: CredentialScope; projectId?: string }): {
@@ -265,6 +270,7 @@ export class CredentialVault {
         },
       });
     });
+    this.onChange?.({ type: 'credential.changed', name: input.name });
     return {
       name: input.name,
       scope,

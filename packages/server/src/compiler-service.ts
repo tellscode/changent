@@ -1,3 +1,4 @@
+import type { CurrentRef } from '@changent/shared';
 import type { CompileItemVersion, CompileRepository, CompiledManifest, CompilePreview } from './compiler.js';
 import { Compiler, buildPreview } from './compiler.js';
 import { AppError } from './errors.js';
@@ -102,10 +103,14 @@ export class CompilerService {
 
   compileProject(projectId: string, options: { configPathManaged?: boolean; previousManaged?: Array<{ path: string; contentHash: string }> } = {}): CompiledManifest {
     const state = this.projects.getState(projectId);
+    return this.compileRefs(projectId, state.current.refs, options);
+  }
+
+  compileRefs(projectId: string, refs: CurrentRef[], options: { configPathManaged?: boolean; previousManaged?: Array<{ path: string; contentHash: string }> } = {}): CompiledManifest {
     return this.compiler.compile(
       {
         projectId,
-        refs: state.current.refs,
+        refs,
         configPathManaged: options.configPathManaged ?? this.materializer.isConfigManaged(projectId),
       },
       this.repository,

@@ -7,6 +7,7 @@ import { TargetResolver } from './targets.js';
 import { CredentialVault } from './vault.js';
 import { CompilerService } from './compiler-service.js';
 import { Materializer } from './materializer.js';
+import { ApplyEngine } from './apply-engine.js';
 import { PreImageStore } from './preimages.js';
 import { SecretResolver } from './resolver.js';
 import { SkillIngestor } from './skill-ingest.js';
@@ -30,6 +31,7 @@ export interface AppServices {
   compiler: CompilerService;
   preImages: PreImageStore;
   materializer: Materializer;
+  applyEngine: ApplyEngine;
   ingestor: SkillIngestor;
   skills: SkillService;
   close: () => void;
@@ -54,6 +56,10 @@ export function createServices(dataDir: string, config?: ServerConfig): AppServi
   const materializer = new Materializer(database, resolver, preImages);
   const secretResolver = new SecretResolver(vault);
   const compiler = new CompilerService(projects, library, versions, blobs, secretResolver, materializer);
+  const applyEngine = new ApplyEngine({ database, projects, compiler, materializer, revisions, blobs, resolver });
+  library.onChange = (event) => applyEngine.handleEvent(event);
+  vault.onChange = (event) => applyEngine.handleEvent(event);
+  projects.onChange = (event) => applyEngine.handleEvent(event);
   const ingestor = new SkillIngestor(dataDir);
   const skills = new SkillService(blobs, library, ingestor);
   return {
@@ -71,6 +77,7 @@ export function createServices(dataDir: string, config?: ServerConfig): AppServi
     compiler,
     preImages,
     materializer,
+    applyEngine,
     ingestor,
     skills,
     close: () => database.close(),
