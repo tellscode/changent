@@ -16,6 +16,7 @@ import {
 } from '../api';
 import { Badge, Button, Dialog, EmptyState, ErrorBanner, Field, Notice, Spinner } from '../ui';
 import { HighlightedText } from '../components/HighlightedText';
+import { GitHubImportDialog, SkillBundleDialog, SkillUploadDialog } from '../components/SkillDialogs';
 import { formatTime } from '../format';
 
 const CATEGORY_LABEL: Record<ItemCategory, string> = {
@@ -39,6 +40,9 @@ export function LibraryPage(props: { projects: ProjectSummaryWithAvailability[];
   const [profiles, setProfiles] = useState<ProfileSummary[]>([]);
   const [archiveError, setArchiveError] = useState<unknown>(null);
   const [archiving, setArchiving] = useState(false);
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [githubOpen, setGithubOpen] = useState(false);
+  const [skillItemId, setSkillItemId] = useState<string | null>(null);
 
   async function load() {
     setError(null);
@@ -111,6 +115,8 @@ export function LibraryPage(props: { projects: ProjectSummaryWithAvailability[];
           <Button variant="primary" onClick={() => setEditor({ mode: 'create' })}>
             Create item
           </Button>
+          <Button onClick={() => setUploadOpen(true)}>Upload skill</Button>
+          <Button onClick={() => setGithubOpen(true)}>Import from GitHub</Button>
         </div>
       </header>
 
@@ -196,7 +202,12 @@ export function LibraryPage(props: { projects: ProjectSummaryWithAvailability[];
                 </p>
               ) : null}
               <div className="card-actions">
-                {!item.archivedAt ? (
+                {!item.archivedAt && item.category === 'skill' ? (
+                  <Button variant="primary" onClick={() => setSkillItemId(item.id)}>
+                    Files &amp; editor
+                  </Button>
+                ) : null}
+                {!item.archivedAt && item.category !== 'skill' ? (
                   <Button
                     variant="primary"
                     onClick={() => {
@@ -241,6 +252,35 @@ export function LibraryPage(props: { projects: ProjectSummaryWithAvailability[];
         />
       ) : null}
 
+      {uploadOpen ? (
+        <SkillUploadDialog
+          onClose={() => setUploadOpen(false)}
+          onSaved={(message) => {
+            setUploadOpen(false);
+            void handleEditorSaved(message);
+          }}
+        />
+      ) : null}
+      {githubOpen ? (
+        <GitHubImportDialog
+          existingItems={[...(items ?? []), ...archived]}
+          onClose={() => setGithubOpen(false)}
+          onSaved={(message) => {
+            setGithubOpen(false);
+            void handleEditorSaved(message);
+          }}
+        />
+      ) : null}
+      {skillItemId ? (
+        <SkillBundleDialog
+          itemId={skillItemId}
+          onClose={() => setSkillItemId(null)}
+          onChanged={(message) => {
+            setNotice(message);
+            void load();
+          }}
+        />
+      ) : null}
       {historyItem ? <VersionHistoryDialog item={historyItem} onClose={() => setHistoryItem(null)} onRestored={() => void load()} /> : null}
 
       <Dialog

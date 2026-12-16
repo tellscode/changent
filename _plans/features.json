@@ -664,7 +664,7 @@
       "id": "F-042",
       "phase": 6,
       "title": "Build skill-bundle upload, GitHub import, and file-management UI",
-      "status": "todo",
+      "status": "done",
       "depends_on": [
         "F-040",
         "F-041",

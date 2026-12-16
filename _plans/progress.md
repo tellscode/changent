@@ -4,9 +4,9 @@
 | --- | --- |
 | Plan | [`SPEC.md`](./SPEC.md) / [`features.json`](./features.json) / [`PROMPT.md`](./PROMPT.md) |
 | Last updated | 2026-12-16 |
-| Overall | **22 / 35 features done** |
+| Overall | **23 / 35 features done** |
 | Current focus | None |
-| Next eligible feature | **F-042 — Build skill-bundle upload, GitHub import, and file-management UI** |
+| Next eligible feature | **F-043 — Build the Current workspace, active/inactive sections, and apply bar** |
 
 `features.json` is the authoritative state for each feature. This file records the current focus, evidence, verification history, decisions, blockers, and counts. Counts here must always match the JSON.
 
@@ -20,13 +20,14 @@
 | 3 | Credentials | 2 | 2 |
 | 4 | Compilation, apply, and rollback | 6 | 6 |
 | 5 | Imports | 1 | 1 |
-| 6 | User interface | 2 | 8 |
+| 6 | User interface | 3 | 8 |
 | 7 | Verification and operator delivery | 0 | 2 |
 | 8 | Promotional website, open-source release, and final closure | 0 | 5 |
-| **Total** | | **22** | **35** |
+| **Total** | | **23** | **35** |
 
 ## Completed
 
+- **F-042 — Skill upload, GitHub import, and skill file-management UI.** Added Library upload/import dialogs and skill bundle viewer/editor: ZIP/folder selection with bounded progress and actionable validation errors, multipart submission; GitHub preview showing resolved commit/ref/repository plus candidates, metadata/files, explicit ambiguous candidate selection requiring subpath, new/update-existing target with expected token; skill bundle dialog showing provenance/metadata, file tree, safe sanitized text preview and UTF-8 editing/add/remove as new immutable versions, binary opaque metadata and download-only handling, no execute action, and no raw HTML injection. Wrapped ZIP extraction errors as actionable validation failures. Extended deterministic E2E server with an injected fake GitHub transport fixture. Browser tests cover ZIP/folder upload, malicious archive rejection/no items, GitHub preview/commit/update/ambiguity/private errors with no real network, binary download/view, XSS-safe preview, and versioned file edits.
 - **F-041 — Library and item-authoring UI.** Replaced the Library shell with a full item browser: category filters/search, include-archived toggle, unattached/reference/provenance/version/key badges, referencing profile/project names, and create/edit/history/archive actions. Added authored config-block/context/agent editor dialog with immutable-slug display, live JSON syntax validation, reserved-key feedback, root-key/top-level entry preview, placeholder highlighting (sanitized segmented rendering, no raw HTML), Markdown/frontmatter editing with server-mapped field errors, discard-without-revision, stale-save conflict feedback, version history dialog, and archive confirmation explaining terminal archival with disabled/labeled referenced states. Added browser tests for create/edit/discard/validation/placeholder preview/stale saves/reserved agent names/archive blocking/history/keyboard dialog operation and accessibility.
 - **F-040 — Accessible application shell and typed client.** Replaced the placeholder SPA with a React shell and typed API client: strict shared-schema parsing and stable error mapping, CSRF bootstrap/retry handling, idempotency headers, all typed client methods for items/profiles/projects/secrets/apply/drift/restore/imports, URL-backed router/links, project switcher, top navigation (Projects, Library, Secrets, Access & Help), global vault/target/pending/blocked status strip, connection info dialog with focus trap/Escape/focus restoration, error boundary and safe loading/error states, accessible component primitives, light/dark design tokens, local fonts/assets only, and responsive layout foundations. Added deterministic local E2E server, Playwright config with axe checks, component shell tests, and browser shell tests covering navigation, deep links/refresh, project switcher, dialog focus/escape, error rendering, and accessibility.
 - **F-030 — Pinned public GitHub imports.** Added shared import schemas and `GitHubImporter` with injectable transport + Node HTTPS transport, strict `owner/repo` / public `github.com` URL parsing, allowlisted GitHub HTTPS hosts enforced on every redirect with bounded redirects/timeouts/download size, ref resolution to full commit SHA via GitHub API, archive download sanitized through the shared ZIP/quarantine pipeline, candidate discovery for root/nested skill bundles and valid agent Markdown, ambiguity reporting requiring explicit subpath, preview without library creation, and commit creating new items or explicit immutable updated versions with pinned GitHub provenance (resolved SHA/ref/repoPath) without enabling/altering profiles/projects. Added `/api/imports/github/preview` and `/commit` routes. Tests use a local fake transport only, covering preview/commit/update, branch movement immutability, ambiguity/subpath selection, private/rate-limit/missing refs, redirect escape and loop rejection, oversized downloads, zip-slip archives/quarantine cleanup, offline failure, and malformed URLs/hosts.
@@ -62,6 +63,8 @@ _None._
 
 | Date | Feature | Command | Result |
 | --- | --- | --- | --- |
+| 2026-12-16 | F-042 | `npm run test:browser` (`e2e/skills.spec.ts`, `e2e/library.spec.ts`, `e2e/shell.spec.ts`) | Pass (11 Playwright tests incl. ZIP/folder upload, malicious archive, GitHub fake-transport preview/commit/update/ambiguity/private, binary download, XSS safety, versioned edits) |
+| 2026-12-16 | F-042 | `npm run lint && npm run typecheck && npm run test && npm run build` | Pass |
 | 2026-12-16 | F-041 | `npm run test:browser` (`e2e/library.spec.ts`, `e2e/shell.spec.ts`) | Pass (8 Playwright tests incl. authoring flows, validation, discard/stale, archive/history, keyboard, axe) |
 | 2026-12-16 | F-041 | `npm run lint && npm run typecheck && npm run test && npm run build` | Pass |
 | 2026-12-16 | F-040 | `npm run test -w @changent/web` | Pass (4 component tests: shell/status/nav, deep link, dialog focus/Escape, error state) |

@@ -57,11 +57,11 @@ export function EmptyState(props: { title: string; children?: ReactNode; action?
   );
 }
 
-export function ErrorBanner(props: { error: unknown; onRetry?: () => void; title?: string }) {
-  let message = 'Something went wrong.';
+export function ErrorBanner(props: { error: unknown; onRetry?: () => void; title?: string; messageOverride?: string }) {
+  let message = props.messageOverride ?? 'Something went wrong.';
   let details: string[] = [];
   if (props.error instanceof ApiError) {
-    message = friendlyErrorMessage(props.error);
+    message = props.messageOverride ?? friendlyErrorMessage(props.error);
     const d = props.error.details as
       | { issues?: Array<{ path?: string; message?: string }>; conflicts?: Array<{ key: string; blocks: Array<{ slug: string }> }>; missing?: string[] }
       | undefined;
@@ -73,7 +73,7 @@ export function ErrorBanner(props: { error: unknown; onRetry?: () => void; title
     }
     if (d?.missing) details = d.missing.map((name) => `Missing credential: ${name}`);
   } else if (props.error instanceof Error) {
-    message = props.error.message;
+    message = props.messageOverride ?? props.error.message;
   }
   return (
     <div className="error-banner" role="alert">

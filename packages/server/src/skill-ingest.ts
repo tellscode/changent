@@ -143,7 +143,12 @@ export class SkillIngestor {
           } catch {
             // already closed
           }
-          rejectPromise(error);
+          if (error instanceof ValidationError) {
+            rejectPromise(error);
+          } else {
+            const detail = error instanceof Error ? error.message : 'archive error';
+            rejectPromise(new ValidationError(`Invalid ZIP archive: ${detail}`, { field: 'file', issue: 'invalid_archive' }));
+          }
         };
         zipfile.on('error', fail);
         zipfile.on('end', () => {
