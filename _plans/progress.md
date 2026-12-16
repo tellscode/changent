@@ -4,9 +4,9 @@
 | --- | --- |
 | Plan | [`SPEC.md`](./SPEC.md) / [`features.json`](./features.json) / [`PROMPT.md`](./PROMPT.md) |
 | Last updated | 2026-12-16 |
-| Overall | **5 / 35 features done** |
+| Overall | **6 / 35 features done** |
 | Current focus | None |
-| Next eligible feature | **F-011 — Implement immutable versions, append-only revisions, and concurrency tokens** |
+| Next eligible feature | **F-012 — Implement config-block and context-document library APIs** |
 
 `features.json` is the authoritative state for each feature. This file records the current focus, evidence, verification history, decisions, blockers, and counts. Counts here must always match the JSON.
 
@@ -15,7 +15,7 @@
 | Phase | Name | Done | Total |
 | --- | --- | ---: | ---: |
 | 0 | Foundation and access boundary | 4 | 4 |
-| 1 | Persistence and history | 1 | 2 |
+| 1 | Persistence and history | 2 | 2 |
 | 2 | Library, profiles, and project state | 0 | 5 |
 | 3 | Credentials | 0 | 2 |
 | 4 | Compilation, apply, and rollback | 0 | 6 |
@@ -23,10 +23,11 @@
 | 6 | User interface | 0 | 8 |
 | 7 | Verification and operator delivery | 0 | 2 |
 | 8 | Promotional website, open-source release, and final closure | 0 | 5 |
-| **Total** | | **5** | **35** |
+| **Total** | | **6** | **35** |
 
 ## Completed
 
+- **F-011 — Immutable versions, append-only revisions, and concurrency tokens.** Added `revisions` and `versions` tables with SQLite triggers rejecting UPDATE/DELETE, plus `RevisionService` (monotonic UUID/sequence revisions, parent links, paginated bounded listings, project filtering, generic `appendRestore` with `restoredFrom`) and `VersionStore` (immutable numbered content-addressed records). Shared `revisions.ts` defines kinds/schemas, ETag-style `rev:<seq>` state tokens with `stale_state` rejection, and recursive payload redaction validator rejecting credential value fields. Tests cover monotonicity across restart, SQL immutability, stale concurrent writers, restore links, payload redaction, and listing bounds.
 - **F-010 — Implement durable storage, migrations, and content-addressed blobs.** `packages/server/src/storage/database.ts` opens SQLite in WAL mode with synchronous FULL, creates owner-only `/data` subdirectories (0700/0600), runs transactional migrations with pre-migration backups for destructive changes, and provides rollback-safe logical transactions. `storage/blobs.ts` stores immutable SHA-256 blobs with temp-write/fsync/rename/fsync-directory/read-back verification, deduplication, fault-injection hooks, and stale temp cleanup. `better-sqlite3` added to the server package. Tests cover init/reopen idempotency, permission bits, migration rollback, destructive backup, transaction rollback, blob dedup/verification, and interrupted writes.
 - **F-004 — Enforce local API boundary and single-instance behavior.** `packages/server/src/security.ts` validates loopback Host and same-origin Origin, enforces per-session CSRF token (`x-changent-csrf` from `GET /api/bootstrap`) on mutating API methods, disables CORS, and sets CSP/nosniff/frame-deny/referrer headers on SPA, API, and error responses. `targets.ts` resolves projects exclusively from the runtime manifest, derives `/targets/<id>/.opencode`, rejects traversal, malformed IDs, and symlinked targets/ancestors. `lock.ts` holds an exclusive data-directory lock with clean release and stale-lock handling; production startup exits clearly on a second instance. Added bootstrap/projects/target-status endpoints. Tests cover real HTTP Host/Origin/CSRF, traversal encodings, symlinks, headers, and duplicate process startup.
 - **F-003 — Implement the Makefile lifecycle and authorization report.** Root `Makefile` with `init`, `start`, `stop`, `restart` (`up -d --build --force-recreate` after regenerating artifacts), `status`, `logs`, `authorized`, `add-project`, `remove-project`, `test`, `test-host`, `test-browser`, `e2e-lifecycle`. `scripts/verify-make-lifecycle.sh` exercises the real Docker lifecycle with a disposable workspace (real skip when Docker is unavailable); CLI reports running container state with clean fallback when Docker is absent.
@@ -45,6 +46,8 @@ _None._
 
 | Date | Feature | Command | Result |
 | --- | --- | --- | --- |
+| 2026-12-16 | F-011 | `npm run test -w @changent/server` | Pass (26 tests incl. 5 revision/version tests: immutability, restart monotonicity, stale tokens, redaction, restore, pagination) |
+| 2026-12-16 | F-011 | `npm run lint && npm run typecheck && npm run test` | Pass |
 | 2026-12-16 | F-010 | `npm run test -w @changent/server` | Pass (storage 8 tests: WAL init, permissions, migration rollback, destructive backup, blob fault injection/dedup/cleanup) |
 | 2026-12-16 | F-004 | `npm run lint && npm run typecheck && npm run test` | Pass (server 13 tests incl. real HTTP listener, Host/Origin/CSRF, symlink/traversal, duplicate instance; shared 1; web 1) |
 | 2026-12-16 | F-004 | Second server process against same DATA_DIR | Pass: exits 3 with SingleInstanceError message |

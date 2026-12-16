@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+export * from './revisions.js';
+
 export const APP_NAME = 'Changent';
 export const PINNED_OPENCODE_VERSION = '1.19.6';
 export const UUID_RE =

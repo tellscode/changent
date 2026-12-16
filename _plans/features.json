@@ -183,7 +183,7 @@
       "id": "F-011",
       "phase": 1,
       "title": "Implement immutable versions, append-only revisions, and concurrency tokens",
-      "status": "todo",
+      "status": "done",
       "depends_on": [
         "F-010"
       ],
