@@ -5,6 +5,8 @@ import { ProfileService } from './profiles.js';
 import { ProjectService } from './projects.js';
 import { TargetResolver } from './targets.js';
 import { CredentialVault } from './vault.js';
+import { CompilerService } from './compiler-service.js';
+import { SecretResolver } from './resolver.js';
 import { SkillIngestor } from './skill-ingest.js';
 import { SkillService } from './skill-service.js';
 import { RevisionService, VersionStore } from './revisions.js';
@@ -22,6 +24,8 @@ export interface AppServices {
   resolver: TargetResolver;
   projects: ProjectService;
   vault: CredentialVault;
+  secretResolver: SecretResolver;
+  compiler: CompilerService;
   ingestor: SkillIngestor;
   skills: SkillService;
   close: () => void;
@@ -42,6 +46,8 @@ export function createServices(dataDir: string, config?: ServerConfig): AppServi
   const projects = new ProjectService(database, revisions, library, profiles, () => resolver.listProjects());
   const masterKeyPath = config?.masterKeyPath ?? join(dataDir, '..', 'master.key');
   const vault = new CredentialVault(database, revisions, masterKeyPath, library);
+  const secretResolver = new SecretResolver(vault);
+  const compiler = new CompilerService(projects, library, versions, blobs, secretResolver);
   const ingestor = new SkillIngestor(dataDir);
   const skills = new SkillService(blobs, library, ingestor);
   return {
@@ -55,6 +61,8 @@ export function createServices(dataDir: string, config?: ServerConfig): AppServi
     resolver,
     projects,
     vault,
+    secretResolver,
+    compiler,
     ingestor,
     skills,
     close: () => database.close(),

@@ -4,9 +4,9 @@
 | --- | --- |
 | Plan | [`SPEC.md`](./SPEC.md) / [`features.json`](./features.json) / [`PROMPT.md`](./PROMPT.md) |
 | Last updated | 2026-12-16 |
-| Overall | **13 / 35 features done** |
+| Overall | **14 / 35 features done** |
 | Current focus | None |
-| Next eligible feature | **F-022 — Implement deterministic compilation, conflict detection, and preview** |
+| Next eligible feature | **F-023 — Implement managed ownership, staging, journaling, and crash recovery** |
 
 `features.json` is the authoritative state for each feature. This file records the current focus, evidence, verification history, decisions, blockers, and counts. Counts here must always match the JSON.
 
@@ -18,15 +18,16 @@
 | 1 | Persistence and history | 2 | 2 |
 | 2 | Library, profiles, and project state | 5 | 5 |
 | 3 | Credentials | 2 | 2 |
-| 4 | Compilation, apply, and rollback | 0 | 6 |
+| 4 | Compilation, apply, and rollback | 1 | 6 |
 | 5 | Imports | 0 | 1 |
 | 6 | User interface | 0 | 8 |
 | 7 | Verification and operator delivery | 0 | 2 |
 | 8 | Promotional website, open-source release, and final closure | 0 | 5 |
-| **Total** | | **13** | **35** |
+| **Total** | | **14** | **35** |
 
 ## Completed
 
+- **F-022 — Deterministic compilation, conflict detection, and preview.** Added pure `Compiler` over Current refs and an injected repository/resolver: resolves pinned or latest-at-start item versions, validates all item categories (archived/missing content, config keys, agent frontmatter, SKILL.md metadata/path safety), detects duplicate root config keys naming every conflicting block (case-sensitive, no merge/last-wins), generates sorted `instructions` paths, sorts JSON keys recursively with two-space pretty output and trailing newline, applies empty-config/managed-config write rules, resolves credentials structurally with all issues collected, produces deterministic sorted file/directory manifests with resolved and logical hashes/templates and secret/executable modes, and preserves binaries untouched. `buildPreview` emits logical manifests/diffs without resolved secret values or resolved content hashes for secret-bearing files. Added `CompilerService` adapter over Library/VersionStore/blob/vault plus `/api/projects/:projectId/compile-preview`. Tests cover determinism, conflicts, pins, missing credentials/malformed placeholders, mode rules, binary bypass, preview redaction/diff, and zero database/target side effects.
 - **F-021 — Placeholder parsing, credential resolution, and redaction rules.** Added shared single-pass placeholder grammar (`placeholders.ts`) supporting `{{secret:name}}` (letter-first, max 128, case-sensitive), `{{{{secret:name}}}}` literal escapes, malformed/unclosed diagnostics without values, and non-recursive rendering. `SecretResolver` resolves UTF-8 text, JSON string nodes/keys (structural escaping for quotes/newlines), and skips binary buffers; project override precedes global; collects missing/malformed/errors with never-value diagnostics, maps vault unavailability separately, marks secret-bearing outputs, and never produces previews with resolved content. Tests are table-driven over grammar edge cases, multi-error collection, binary bypass, quotes/newlines, credential values resembling placeholders, sentinel absence from errors/previews/revisions/API metadata, and override precedence with the real vault.
 - **F-020 — Encrypted credential vault and write-only API.** Added `credentials` migration and `CredentialVault` using AES-256-GCM with unique 12-byte nonces and AAD bound to scope/project/name; master key read only from the secret mount (never copied to `/data`), with missing/invalid key and authentication-failure handling yielding generic `vault_unavailable` status. Supports global values and per-project overrides with override-first server-only resolution, write-only create/replace/list/usage/delete APIs, metadata-only `credential.set`/`credential.deleted` revisions, usage computed from unresolved templates and Project Current, and bootstrap vault status. Tests use a unique sentinel to verify absent plaintext across API responses, revisions, SQLite/WAL/blobs/temp files and absence of key material in `/data`, plus nonce uniqueness, scope precedence, wrong-key/tamper failures, missing-key startup, and concurrent updates.
 - **F-016 — Per-project Current, headless state, pinning, and apply triggers.** Added shared project-state schemas, baseline column migration, and `ProjectService` for manifest projects: independent per-project Current refs with optional pinned version IDs, immediate persisted toggles/pins/update-to-latest/auto-apply with `rev:<seq>` state tokens and stale-state checks, profile matching by enabled item IDs plus absence of pins (headless otherwise), pending-update detection via recorded baselines (pinned refs unaffected), Save Current as profile (new unique profile, no overwrite), profile-apply preview requiring confirmation on differing/headless/pinned Current, preflight-ready Current replacement with latest refs, applied-version recording, and affected-project trigger sets for item/credential/Current changes including escaped-placeholder exclusion. Added `/api/projects/:projectId` state/toggle/pin/update-to-latest/auto-apply/save-as-profile/preview routes and tests covering two projects, pins, headless transitions, triggers, and profile apply behavior.
@@ -53,6 +54,8 @@ _None._
 
 | Date | Feature | Command | Result |
 | --- | --- | --- | --- |
+| 2026-12-16 | F-022 | `npm run test -w @changent/server` | Pass (69 tests incl. 7 compiler tests: determinism/order, config/empty rules, conflicts/case, pins/archived/missing, credential/malformed collection, skill modes/binary, preview zero side effects) |
+| 2026-12-16 | F-022 | `npm run lint && npm run typecheck && npm run test && npm run build` | Pass |
 | 2026-12-16 | F-021 | `npm run test -w @changent/server` | Pass (62 tests incl. 7 placeholder/resolver tests: grammar, escaped literals, non-recursive, JSON escaping, errors, binary, sentinel/override) |
 | 2026-12-16 | F-021 | `npm run lint && npm run typecheck && npm run test && npm run build` | Pass |
 | 2026-12-16 | F-020 | `npm run test -w @changent/server` | Pass (55 tests incl. 5 vault tests: precedence/nonces, usage/delete, missing/wrong key/tamper, sentinel/master-key scan, write-only HTTP/concurrent API) |

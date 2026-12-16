@@ -399,7 +399,7 @@
       "id": "F-022",
       "phase": 4,
       "title": "Implement deterministic compilation, conflict detection, and preview",
-      "status": "todo",
+      "status": "done",
       "depends_on": [
         "F-012",
         "F-013",
