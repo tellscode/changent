@@ -70,3 +70,23 @@ test-browser:
 
 e2e-lifecycle:
 	bash scripts/verify-make-lifecycle.sh
+
+.PHONY: site-dev site-build site-up site-down site-test
+SITE_COMPOSE := docker compose -f web/docker-compose.dev.yml
+SITE_PROD_COMPOSE := docker compose -f web/docker-compose.prod.yml
+
+site-dev:
+	cd web && docker compose -f docker-compose.dev.yml up --build
+
+site-build:
+	cd web/next-app && npm ci && npm run build
+
+site-up:
+	cd web && docker compose -f docker-compose.prod.yml up --build -d
+
+site-down:
+	cd web && docker compose -f docker-compose.prod.yml down
+
+site-test:
+	cd web/next-app && npm run lint && npm run typecheck && npm run test && npm run build && npm run test:e2e
+	node scripts/site-container-check.mjs

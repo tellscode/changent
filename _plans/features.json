@@ -914,7 +914,7 @@
       "id": "F-060",
       "phase": 8,
       "title": "Replace the copied web app with the Changent Next.js site foundation and Docker structure",
-      "status": "todo",
+      "status": "done",
       "depends_on": [
         "F-051"
       ],
@@ -940,7 +940,7 @@
       "id": "F-061",
       "phase": 8,
       "title": "Design and build the Changent landing page and open-source promotion",
-      "status": "todo",
+      "status": "done",
       "depends_on": [
         "F-060"
       ],
@@ -967,7 +967,7 @@
       "id": "F-062",
       "phase": 8,
       "title": "Build the documentation, examples, discovery metadata, and site QA",
-      "status": "todo",
+      "status": "done",
       "depends_on": [
         "F-060",
         "F-061"

@@ -4,9 +4,9 @@
 | --- | --- |
 | Plan | [`SPEC.md`](./SPEC.md) / [`features.json`](./features.json) / [`PROMPT.md`](./PROMPT.md) |
 | Last updated | 2026-12-16 |
-| Overall | **30 / 35 features done** |
+| Overall | **33 / 35 features done** |
 | Current focus | None |
-| Next eligible feature | **F-060 — Replace the copied web app with the Changent Next.js site foundation and Docker structure** |
+| Next eligible feature | **F-063 — Add the MIT license, public README, and release/download packaging** |
 
 `features.json` is the authoritative state for each feature. This file records the current focus, evidence, verification history, decisions, blockers, and counts. Counts here must always match the JSON.
 
@@ -22,11 +22,14 @@
 | 5 | Imports | 1 | 1 |
 | 6 | User interface | 8 | 8 |
 | 7 | Verification and operator delivery | 2 | 2 |
-| 8 | Promotional website, open-source release, and final closure | 0 | 5 |
-| **Total** | | **30** | **35** |
+| 8 | Promotional website, open-source release, and final closure | 3 | 5 |
+| **Total** | | **33** | **35** |
 
 ## Completed
 
+- **F-062 — Documentation, examples, discovery metadata, and site QA.** Added complete docs hub/nested pages with sidebar and previous/next navigation covering every SPEC §14.2 topic (getting started/prerequisites, install/first run, projects/restart/authorized, all item types, profiles/Current/headless/pins/apply/auto-apply, secrets/key handling, uploads/GitHub imports, history/rollback/drift, security/mounts, data/backup/troubleshooting/limitations/FAQ/license links); added accurate copyable Examples page covering provider block, context instructions, custom agent, skill bundle/import, secret references, and host workflow with clipboard feedback. Completed per-page titles/descriptions/canonical URLs, local OG/Twitter PNG and favicon, sitemap, robots, branded 404, local-only CSP/headers. Added site unit audit for exact URLs, docs topics, legacy removal, Docker structure isolation, and Make targets plus Playwright desktop/mobile landing/docs/examples/404/metadata/link/copy/theme/reduced-motion/overflow/axe tests.
+- **F-061 — Changent landing page and open-source promotion.** Built a distinctive responsive landing page with hero purpose statement, verified Download/View on GitHub primary CTAs visible above the fold on desktop and near top on mobile, real screenshot of the delivered app workspace captured by `scripts/capture-screenshots.mjs` with safe demo fixtures and meaningful alt text, problem/solution framing, feature showcase, how-it-works steps, security/local-first section, docs/examples highlights, prominent MIT open-source callout/links, final CTA, and footer with Docs/Examples/GitHub/Download/MIT license links. Supports light/dark preference with persistence, reduced motion, keyboard skip/navigation, local assets only, no trackers/CDNs, exact canonical URLs, and honest OpenCode reload/affiliation/non-hosted wording.
+- **F-060 — Changent Next.js site foundation and separate Docker structure.** Fully deleted the legacy copied web app and replaced `web/` with a new strict TypeScript Next.js 15 App Router site using standalone output: central public site config with exact default GitHub/download/site URLs, new Changent identity assets (logo/favicon/OG PNG), light/dark tokens, reduced-motion support, responsive local-asset-only layout, CSP/security headers, branded 404, sitemap/robots, public-only `.env.example`, `web/README.md`, dev/prod Compose files with distinct `changent-site` identity, loopback `WEB_PORT` publishing, healthchecks/restart policies and no application data/key/project/app-compose/Docker-socket mounts, dev and multi-stage non-root prod Dockerfiles, site-only root Makefile targets, and site container smoke script with real Docker-unavailable skip. Unit checks prove legacy packages/assets/env/content are gone and lockfile/source/public contain no legacy branding.
 - **F-050 — End-to-end, security, and recovery test matrix.** Added consolidated sentinel leakage integration test exercising real HTTP server process, secret set, item creation, Current selection, apply, preview, snapshots/details, history, drift, blocked apply, SQLite/all-data file scans, allowed live outputs, and captured structured server logs; raised branch coverage for compiler, resolver, and materializer above 90% via targeted edge-case tests and enforced Vitest coverage thresholds; added real-container E2E/security/recovery/persistence matrix script (`scripts/container-e2e.mjs` with Docker-unavailable real skip) covering mounts/capabilities/read-only rootfs/user, Host/Origin/CSRF, write-only secrets, unmanaged preservation, archive attacks, apply/profile/auto/drift/rollback/item/profile restore/persistence across recreation/removal without data loss; wired `test:all`, `test:coverage`, `test:container:e2e`. Verified compiler 91.44% branches, materializer 93.58%, resolver 97.33%, access generator ~98%; all local suites, 108 server tests, 25 Playwright tests pass.
 - **F-051 — Operator documentation and release smoke procedure.** Added product-readable README and `docs/operator.md` covering prerequisites, Make lifecycle targets, host artifacts and atomic authorization, first-run onboarding, data/key locations, backup/restore and key-loss consequences, container isolation, apply/journal recovery, blocked-state troubleshooting, project-only scope, full replacement, auto-apply vs profile apply, headless/pins, current-secret rollback, OpenCode reload semantics, unmanaged guarantees, imports, non-goals/limitations, and verification commands. Added `scripts/release-smoke.sh` clean-copy container procedure (real Docker skip when absent), `scripts/verify-docs.mjs` command/topic audit, and ignore rules for generated host artifacts. Verified docs commands against Makefile targets and tests.
 - **F-047 — Onboarding, Access & Help, responsive states, and accessibility.** Polished first-run onboarding with exact `make add-project`/`make restart` host commands and no in-app authorization mutations, unavailable-target explanations without hiding other projects, expanded read-only Access & Help covering mount roles, restart requirement, full replacement, unmanaged files, profiles/headless state, manual/auto-apply, OpenCode reload semantics, rollback with current credentials, key backup/loss consequences, and non-goals. Added actionable empty states for library, credentials, and history; ensured dialogs scroll within viewport and responsive layouts avoid horizontal overflow with sticky controls not blocking actions. Added empty-project E2E server and Playwright tests for onboarding/empty/help content, unavailable targets, desktop/tablet/mobile overflow-free primary pages, mobile dialog fit/Escape focus restoration, keyboard operation, and automated axe scans over primary pages and dialogs.
@@ -70,6 +73,15 @@ _None._
 
 | Date | Feature | Command | Result |
 | --- | --- | --- | --- |
+| 2026-12-16 | F-062 | `cd web/next-app && npm run lint && npm run typecheck && npm run test && npm run build && npm run test:e2e` | Pass (5 unit tests, 4 Playwright tests covering docs/examples/links/copy/SEO/404/mobile/axe/local-only) |
+| 2026-12-16 | F-062 | `node scripts/verify-docs.mjs` | Pass (host commands/topics match Makefile) |
+| 2026-12-16 | F-062 | `node scripts/site-container-check.mjs` | Real SKIP: Docker not installed (site dev/prod smoke ready) |
+| 2026-12-16 | F-061 | `cd web/next-app && npx playwright test --config playwright.config.ts` | Pass (desktop/mobile CTA/URLs/sections/screenshot, theme/reduced-motion/local-only, no overflow, keyboard, axe) |
+| 2026-12-16 | F-061 | `node scripts/capture-screenshots.mjs` | Pass (real workspace/library/secrets/history screenshots with safe fixture data) |
+| 2026-12-16 | F-061 | `npm run lint && npm run typecheck && npm run build` in `web/next-app` | Pass |
+| 2026-12-16 | F-060 | `cd web/next-app && npm run lint && npm run typecheck && npm run test && npm run build` | Pass (strict typecheck, unit legacy/Docker/CSP checks, static Next standalone build) |
+| 2026-12-16 | F-060 | `node scripts/site-container-check.mjs` | Real SKIP: Docker not installed in environment (dev/prod smoke script ready) |
+| 2026-12-16 | F-060 | `make -n site-dev site-build site-up site-down site-test` | Pass (site-only commands) |
 | 2026-12-16 | F-050 | `npm run test:coverage` | Pass (server 108 tests, 19 files; branches compiler 91.44%, materializer 93.58%, resolver 97.33%; thresholds >=90 enforced) |
 | 2026-12-16 | F-050 | `python3 -m coverage run --branch -m unittest discover -s tools/access/tests && python3 -m coverage report --include='tools/access/*'` | Pass: access generator `core.py` 98% branch |
 | 2026-12-16 | F-050 | `npm run test:browser` (25 Playwright tests) | Pass |

@@ -32,6 +32,7 @@ docker-compose.yaml
 !.env.public.example
 
 # local tool state
+next-env.d.ts
 .vitest/
 .vite/
 .idea/
