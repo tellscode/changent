@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ITEM_CATEGORIES,
+  findCredentialNames,
   validateConfigKey,
   type ItemCategory,
 } from '@changent/shared';
@@ -15,6 +16,7 @@ import {
   type ProfileSummary,
 } from '../api';
 import { Badge, Button, Dialog, EmptyState, ErrorBanner, Field, Notice, Spinner } from '../ui';
+import { Link } from '../router';
 import { HighlightedText } from '../components/HighlightedText';
 import { GitHubImportDialog, SkillBundleDialog, SkillUploadDialog } from '../components/SkillDialogs';
 import { formatTime } from '../format';
@@ -38,6 +40,8 @@ export function LibraryPage(props: { projects: ProjectSummaryWithAvailability[];
   const [historyItem, setHistoryItem] = useState<ItemSummary | null>(null);
   const [archiveTarget, setArchiveTarget] = useState<ItemSummary | null>(null);
   const [profiles, setProfiles] = useState<ProfileSummary[]>([]);
+  const [credentialNames, setCredentialNames] = useState<Set<string>>(new Set());
+  const [itemDetails, setItemDetails] = useState<Record<string, ItemDetail>>({});
   const [archiveError, setArchiveError] = useState<unknown>(null);
   const [archiving, setArchiving] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -47,14 +51,26 @@ export function LibraryPage(props: { projects: ProjectSummaryWithAvailability[];
   async function load() {
     setError(null);
     try {
-      const [activeResult, archivedResult, profileList] = await Promise.all([
+      const [activeResult, archivedResult, profileList, secretResult] = await Promise.all([
         api.listItems({ limit: 200 }),
         api.listItems({ limit: 200, includeArchived: true }),
         api.listProfiles(),
+        api.listSecrets().catch(() => ({ credentials: [] })),
       ]);
       setItems(activeResult.items);
       setArchived(archivedResult.items.filter((item) => item.archivedAt !== null));
       setProfiles(profileList);
+      setCredentialNames(new Set(secretResult.credentials.map((cred) => cred.name)));
+      const details = await Promise.all(
+        activeResult.items.map(async (item) => {
+          try {
+            return [item.id, await api.getItem(item.id)] as const;
+          } catch {
+            return null;
+          }
+        }),
+      );
+      setItemDetails(Object.fromEntries(details.filter((entry): entry is readonly [string, ItemDetail] => entry !== null)));
     } catch (err) {
       setError(err);
     }
@@ -101,6 +117,21 @@ export function LibraryPage(props: { projects: ProjectSummaryWithAvailability[];
     setNotice(message);
     await load();
     props.onChanged();
+  }
+
+  function placeholdersFor(item: ItemSummary): string[] {
+    const detail = itemDetails[item.id];
+    if (!detail) return [];
+    const content = detail.content;
+    const text =
+      item.category === 'config'
+        ? JSON.stringify(content.value ?? null)
+        : item.category === 'context'
+          ? String(content.body ?? '')
+          : item.category === 'agent'
+            ? String(content.content ?? '')
+            : '';
+    return findCredentialNames(text);
   }
 
   return (
@@ -186,6 +217,26 @@ export function LibraryPage(props: { projects: ProjectSummaryWithAvailability[];
                 <Badge title="Latest version">v{item.latestVersionNumber}</Badge>
                 {item.configKey ? <Badge>Key: {item.configKey}</Badge> : null}
               </div>
+              {placeholdersFor(item).length > 0 ? (
+                <div className="placeholder-summary">
+                  {placeholdersFor(item).map((name) => {
+                    const unresolved = !credentialNames.has(name);
+                    return (
+                      <span key={name}>
+                        <code>{`{{secret:${name}}}`}</code>{' '}
+                        {unresolved ? (
+                          <>
+                            <Badge tone="bad">Unresolved placeholder</Badge>{' '}
+                            <Link to={`/secrets?focus=${encodeURIComponent(name)}`}>Add {name}</Link>
+                          </>
+                        ) : (
+                          <Badge tone="good">Credential available</Badge>
+                        )}
+                      </span>
+                    );
+                  })}
+                </div>
+              ) : null}
               {item.profileIds.length + item.projectIds.length > 0 ? (
                 <p className="muted small">
                   Referenced by{' '}

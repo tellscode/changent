@@ -313,3 +313,8 @@ input:disabled, textarea:disabled, select:disabled { opacity: 0.6; }
 .item-card-title, .item-card .muted, .item-card-head .muted { overflow-wrap: anywhere; }
 .item-card-head .toggle { flex: 0 0 auto; }
 .category-section { overflow: hidden; }
+.placeholder-summary { display: flex; flex-direction: column; gap: 0.3rem; margin-top: 0.4rem; font-size: 0.82rem; }
+.usage-block { margin: 0.5rem 0; font-size: 0.85rem; }
+.usage-list { margin-top: 0.3rem; }
+.credential-card { display: flex; flex-direction: column; }
+.credential-card .card-actions { margin-top: auto; padding-top: 0.75rem; }

@@ -753,7 +753,7 @@
       "id": "F-045",
       "phase": 6,
       "title": "Build the Secrets page and write-only credential flows",
-      "status": "todo",
+      "status": "done",
       "depends_on": [
         "F-040",
         "F-020",
