@@ -18,6 +18,7 @@ import { TargetResolver, TargetUnavailableError } from './targets.js';
 import { createServices, type AppServices } from './services.js';
 import { registerLibraryRoutes } from './routes/library.js';
 import { registerSkillRoutes } from './routes/skills.js';
+import { registerProfileRoutes } from './routes/profiles.js';
 
 export interface AppOptions {
   version?: string;
@@ -107,6 +108,7 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
   if (services) {
     registerLibraryRoutes(app, services);
     registerSkillRoutes(app, services);
+    registerProfileRoutes(app, services);
   }
 
   app.get<{ Params: { projectId: string } }>('/api/projects/:projectId/target-status', async (request) => {

@@ -289,7 +289,7 @@
       "id": "F-015",
       "phase": 2,
       "title": "Implement saved profiles as global templates",
-      "status": "todo",
+      "status": "done",
       "depends_on": [
         "F-012",
         "F-013",

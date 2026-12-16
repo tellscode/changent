@@ -143,13 +143,35 @@ export class RevisionService {
     projectId: string,
     rawQuery: Partial<RevisionListQuery> = {},
   ): { items: Revision[]; total: number; nextOffset: number | null } {
+    return this.listByField('project_id', projectId, rawQuery);
+  }
+
+  listForProfile(
+    profileId: string,
+    rawQuery: Partial<RevisionListQuery> = {},
+  ): { items: Revision[]; total: number; nextOffset: number | null } {
+    return this.listByField('profile_id', profileId, rawQuery);
+  }
+
+  listForItem(
+    itemId: string,
+    rawQuery: Partial<RevisionListQuery> = {},
+  ): { items: Revision[]; total: number; nextOffset: number | null } {
+    return this.listByField('item_id', itemId, rawQuery);
+  }
+
+  private listByField(
+    field: 'project_id' | 'profile_id' | 'item_id',
+    value: string,
+    rawQuery: Partial<RevisionListQuery> = {},
+  ): { items: Revision[]; total: number; nextOffset: number | null } {
     const query = RevisionListQuerySchema.parse(rawQuery);
     const totalRow = this.database.db
-      .prepare('SELECT COUNT(*) AS n FROM revisions WHERE project_id = ?')
-      .get(projectId) as { n: number };
+      .prepare(`SELECT COUNT(*) AS n FROM revisions WHERE ${field} = ?`)
+      .get(value) as { n: number };
     const rows = this.database.db
-      .prepare('SELECT * FROM revisions WHERE project_id = ? ORDER BY seq DESC LIMIT ? OFFSET ?')
-      .all(projectId, query.limit, query.offset) as RevisionRow[];
+      .prepare(`SELECT * FROM revisions WHERE ${field} = ? ORDER BY seq DESC LIMIT ? OFFSET ?`)
+      .all(value, query.limit, query.offset) as RevisionRow[];
     const nextOffset = query.offset + query.limit < totalRow.n ? query.offset + query.limit : null;
     return { items: rows.map(rowToRevision), total: totalRow.n, nextOffset };
   }
