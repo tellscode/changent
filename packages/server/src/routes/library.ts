@@ -4,6 +4,7 @@ import { ValidationError } from '../errors.js';
 import {
   CreateItemSchema,
   ItemCategorySchema,
+  RestoreItemRequestSchema,
   UpdateItemSchema,
 } from '@changent/shared';
 import type { AppServices } from '../services.js';
@@ -116,6 +117,20 @@ export function registerLibraryRoutes(app: FastifyInstance, services: AppService
       { source: 'upload', originalName, importedAt: new Date().toISOString() },
     );
     return reply.code(201).send(item);
+  });
+
+  app.get<{ Params: { itemId: string } }>('/api/items/:itemId/revisions', async (request) => {
+    const query = request.query as { limit?: string; offset?: string };
+    return services.library.itemRevisionHistory(
+      request.params.itemId,
+      query.limit !== undefined ? Number(query.limit) : 50,
+      query.offset !== undefined ? Number(query.offset) : 0,
+    );
+  });
+
+  app.post<{ Params: { itemId: string } }>('/api/items/:itemId/restore', async (request) => {
+    const input = RestoreItemRequestSchema.parse(request.body);
+    return services.library.restoreItemVersion(request.params.itemId, input.versionId, input.expectedToken);
   });
 
   app.post<{ Params: { itemId: string } }>('/api/items/:itemId/archive', async (request) => {

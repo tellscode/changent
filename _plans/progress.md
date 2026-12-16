@@ -4,9 +4,9 @@
 | --- | --- |
 | Plan | [`SPEC.md`](./SPEC.md) / [`features.json`](./features.json) / [`PROMPT.md`](./PROMPT.md) |
 | Last updated | 2026-12-16 |
-| Overall | **18 / 35 features done** |
+| Overall | **19 / 35 features done** |
 | Current focus | None |
-| Next eligible feature | **F-027 — Implement item and profile history restore** |
+| Next eligible feature | **F-030 — Implement pinned public GitHub imports** |
 
 `features.json` is the authoritative state for each feature. This file records the current focus, evidence, verification history, decisions, blockers, and counts. Counts here must always match the JSON.
 
@@ -18,15 +18,16 @@
 | 1 | Persistence and history | 2 | 2 |
 | 2 | Library, profiles, and project state | 5 | 5 |
 | 3 | Credentials | 2 | 2 |
-| 4 | Compilation, apply, and rollback | 5 | 6 |
+| 4 | Compilation, apply, and rollback | 6 | 6 |
 | 5 | Imports | 0 | 1 |
 | 6 | User interface | 0 | 8 |
 | 7 | Verification and operator delivery | 0 | 2 |
 | 8 | Promotional website, open-source release, and final closure | 0 | 5 |
-| **Total** | | **18** | **35** |
+| **Total** | | **19** | **35** |
 
 ## Completed
 
+- **F-027 — Item and profile history restore.** Added `LibraryService.restoreItemVersion` (appends new latest immutable version with older content/provenance and `restoredFrom` pointers, leaves all older versions immutable, redacted `item.restored` revision, triggers pending/auto-apply only for unpinned Current refs, rejects archived/missing/stale restores) and `ProfileService.restoreProfileRevision` (appends `profile.restored` revision with old selection and `restoredFrom`, keeps current name/description, validates selectable items, never touches project Current, naturally makes previously matching projects headless, rejects stale/archived/foreign revisions). Added shared restore request schemas and `/api/items/:itemId/restore`, `/api/items/:itemId/revisions`, `/api/profiles/:profileId/restore` routes. Tests cover pinned/unpinned item restoration with auto-apply, provenance/immutability, stale and archived cases, profile restore match/headless transitions without project mutation, archived-item/profile rejection, and append-only histories.
 - **F-026 — Project rollback with pinned versions.** Added shared restore/history/snapshot-detail schemas and `ApplyEngine` project restore flow: validates snapshot, drift/recovery/target availability, pinned composition/credentials, and ownership via preflight before touching Current or files; pins every restored item to its historical version; appends a `project.restored` Current revision and `apply.succeeded` apply revision linked by `restoredFrom`; re-renders with current credentials; records `restore` snapshot/operation; supports idempotency replay; preserves Current pinned state after post-preflight I/O failure while startup recovery converges targets. Added snapshot detail with placeholder-only logical files/diffs, paginated append-only project history including resolved item versions/managed paths/logical diffs, and `/restore` + `/history` routes. Tests cover restore after item updates/credential changes, pinned updates blocking library updates, missing-key/preflight/drift atomic failures, unmanaged collision preflight, crash recovery after preflight, append-only history/logical diffs/redaction, idempotency, and multi-project isolation.
 - **F-025 — Drift detection and guarded resolution.** Added shared drift schemas and `ApplyEngine` drift capabilities: detection against managed records for missing/changed/mode/type/symlink drift plus added files inside managed skill trees while ignoring unmanaged paths; drift surfaced in `getStatus` (`drifted`/`drift_detected`), before every explicit/profile/auto apply (blocking with operation logs), and at startup; auto-apply pauses per drifted project without affecting others. Guarded resolution supports `overwrite` and `restore_last_applied` requiring confirmation of the current drift paths, captures AES-256-GCM encrypted drift pre-images of existing changed/added regular files before any target mutation, safely unlinks symlinks/removes added/type-changed obstructions without following them, re-renders last-applied snapshots with current credentials (missing keys reported by name), records `drift-resolved` operations and `drift.resolved` revisions/snapshots, resumes auto-apply after convergence, and supports cancel/edit no-op operations. Added `/api/projects/:projectId/drift` and `/drift/resolve`. Tests cover every drift kind, unmanaged vs managed additions, paused auto-apply, path confirmation, encrypted pre-images and plaintext sentinel scans, symlink safety, restore-last-applied with credential changes/missing keys, cancel/edit, and crash recovery during resolution.
 - **F-024 — Apply engine and auto-apply queue.** Added migration for redacted `apply_snapshots` and `apply_operations`, materializer preflight method, change events from Library/Vault/Project services, and `ApplyEngine` with per-project serialization, explicit apply, profile apply (confirmation gate, preflight compile + ownership preflight before replacing Current, latest refs/pin removal, applies regardless of auto-apply, records source profile), snapshot recording of resolved item versions/file hashes/modes/secret flags/preimage IDs and unresolved template blob hashes, append-only `apply.succeeded` revisions, redacted failed/blocked operation logs, idempotency-key replay, bounded snapshot/operation listings, truthful apply status (applied/pending/blocked/recovery_required/target_unavailable), serialized concurrent applies, coalesced auto-apply triggers for item/credential/Current/auto-apply-enable changes with per-project failure isolation, and startup recovery hook. Added `/api/projects/:projectId/apply`, profile-apply, apply-status, snapshots, and operations routes with required idempotency keys; auto-apply API waits for attempted apply and returns status. Tests cover all triggers, independence, coalescing, profile preflight atomicity, idempotency/replay, concurrency, recovery-blocked, takeover, redaction, and HTTP API.
@@ -58,6 +59,8 @@ _None._
 
 | Date | Feature | Command | Result |
 | --- | --- | --- | --- |
+| 2026-12-16 | F-027 | `npm run test -w @changent/server` | Pass (96 tests incl. 2 restore-entity tests: item restore pins/auto/provenance/archive/stale, profile restore selection/headless/archive/stale) |
+| 2026-12-16 | F-027 | `npm run lint && npm run typecheck && npm run test && npm run build` | Pass |
 | 2026-12-16 | F-026 | `npm run test -w @changent/server` | Pass (94 tests incl. 3 restore tests: pinned rollback/current credentials/history/diffs/isolation, atomic preflight failures, post-preflight crash recovery) |
 | 2026-12-16 | F-026 | `npm run lint && npm run typecheck && npm run test && npm run build` | Pass |
 | 2026-12-16 | F-025 | `npm run test -w @changent/server` | Pass (91 tests incl. 6 drift tests: detection kinds/unmanaged, paused auto-apply/isolation, overwrite preimages/symlink/auto resume, restore-last-applied/missing credential, cancel/edit, crash recovery) |

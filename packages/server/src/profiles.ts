@@ -3,6 +3,8 @@ import {
   CloneProfileSchema,
   CreateProfileSchema,
   ProfileEnabledSchema,
+  RevisionSchema,
+  RestoreProfileRequestSchema,
   ToggleProfileItemSchema,
   UpdateProfileSchema,
   type ItemCategory,
@@ -276,6 +278,48 @@ export class ProfileService {
         payload: { name: row.name },
       });
       this.database.db.prepare('UPDATE profiles SET current_seq = ? WHERE id = ?').run(rev.seq, profileId);
+      return this.summary(this.row(profileId));
+    });
+  }
+
+  /** Restore an older profile revision's selection as a new append-only profile revision. */
+  restoreProfileRevision(profileId: string, rawInput: unknown): ProfileSummary {
+    const input = RestoreProfileRequestSchema.parse(rawInput);
+    const row = this.row(profileId);
+    this.assertEditable(row);
+    this.checkToken(row, input.expectedToken);
+    const revision = this.revisions.get(input.revisionId);
+    const parsedRevision = revision ? RevisionSchema.safeParse(revision) : null;
+    if (!parsedRevision || !parsedRevision.success || parsedRevision.data.profileId !== profileId) {
+      throw new NotFoundError('Profile revision not found');
+    }
+    const rev = parsedRevision.data;
+    if (rev.kind === 'profile.archived') {
+      throw validation('Archived profile revisions cannot be restored');
+    }
+    if (!rev.payload.enabled) {
+      throw validation('Profile revision does not contain a restorable selection');
+    }
+    const enabled = normalizeEnabled(rev.payload.enabled);
+    for (const category of ['config', 'context', 'skill', 'agent'] as ItemCategory[]) {
+      for (const itemId of enabled[category]) {
+        this.assertItemSelectable(itemId, category);
+      }
+    }
+    return this.database.transaction(() => {
+      this.database.db.prepare('UPDATE profiles SET enabled_json = ? WHERE id = ?').run(JSON.stringify(enabled), profileId);
+      const newRev = this.revisions.append({
+        kind: 'profile.restored',
+        profileId,
+        restoredFrom: rev.id,
+        payload: {
+          name: row.name,
+          description: row.description,
+          enabled,
+          restoredFrom: rev.id,
+        },
+      });
+      this.database.db.prepare('UPDATE profiles SET current_seq = ? WHERE id = ?').run(newRev.seq, profileId);
       return this.summary(this.row(profileId));
     });
   }

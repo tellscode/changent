@@ -512,6 +512,68 @@ export class LibraryService {
     });
   }
 
+  /** Restore an older immutable version as a new latest version with provenance preserved. */
+  restoreItemVersion(itemId: string, versionId: string, expectedToken?: string): ItemDetail {
+    const row = this.itemRow(itemId);
+    if (row.archived_at) throw validation('Archived items cannot be restored');
+    if (expectedToken !== undefined) {
+      const currentToken = this.tokenFor(itemId);
+      if (expectedToken !== currentToken) throw staleState({ currentToken });
+    }
+    const oldVersion = this.versions.getById(versionId);
+    if (!oldVersion || oldVersion.resourceType !== 'item' || oldVersion.resourceId !== itemId) {
+      throw new NotFoundError('Item version not found');
+    }
+    const oldMeta = oldVersion.metadata as unknown as VersionContent;
+    if (row.category === 'config') {
+      const key = oldMeta.configKey;
+      if (!key) throw validation('Restored config block is missing its key');
+      const err = validateConfigKey(key);
+      if (err) throw validation(err);
+    }
+    const nowDisplayName = row.display_name;
+    const metadata: VersionContent = {
+      ...oldMeta,
+      category: row.category as ItemCategory,
+      displayName: nowDisplayName,
+      ...(row.description ? { description: row.description } : {}),
+    };
+    const result = this.database.transaction(() => {
+      const version = this.versions.append({
+        resourceType: 'item',
+        resourceId: itemId,
+        contentHash: oldVersion.contentHash,
+        metadata: metadata as unknown as Record<string, unknown>,
+        restoredFrom: oldVersion.id,
+      });
+      this.database.db
+        .prepare('UPDATE items SET latest_version_id = ? WHERE id = ?')
+        .run(version.id, itemId);
+      this.revisions.append({
+        kind: 'item.restored',
+        itemId,
+        restoredFrom: oldVersion.id,
+        payload: {
+          category: row.category,
+          slug: row.slug,
+          displayName: nowDisplayName,
+          versionId: version.id,
+          versionNumber: version.versionNumber,
+          contentHash: oldVersion.contentHash,
+          restoredFromVersionId: oldVersion.id,
+        },
+      });
+      return this.getItem(itemId);
+    });
+    this.onChange?.({ type: 'item.versioned', itemId });
+    return result;
+  }
+
+  itemRevisionHistory(itemId: string, limit = 50, offset = 0) {
+    this.itemRow(itemId);
+    return this.revisions.listForItem(itemId, { limit, offset });
+  }
+
   /** Internal helper for skill/import services and restore flows. */
   appendVersionFromContent(
     itemId: string,

@@ -547,7 +547,7 @@
       "id": "F-027",
       "phase": 4,
       "title": "Implement item and profile history restore",
-      "status": "todo",
+      "status": "done",
       "depends_on": [
         "F-024",
         "F-011",

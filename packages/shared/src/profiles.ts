@@ -49,3 +49,15 @@ export const ProfileSummarySchema = z.object({
   revisionCount: z.number().int().nonnegative(),
 });
 export type ProfileSummary = z.infer<typeof ProfileSummarySchema>;
+
+export const RestoreProfileRequestSchema = z.object({
+  expectedToken: z.string(),
+  revisionId: z.string().min(1),
+});
+export type RestoreProfileRequest = z.infer<typeof RestoreProfileRequestSchema>;
+
+export const RestoreItemRequestSchema = z.object({
+  expectedToken: z.string(),
+  versionId: z.string().min(1),
+});
+export type RestoreItemRequest = z.infer<typeof RestoreItemRequestSchema>;

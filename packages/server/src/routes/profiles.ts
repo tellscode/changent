@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import {
   CloneProfileSchema,
   CreateProfileSchema,
+  RestoreProfileRequestSchema,
   ToggleProfileItemSchema,
   UpdateProfileSchema,
 } from '@changent/shared';
@@ -38,6 +39,11 @@ export function registerProfileRoutes(app: FastifyInstance, services: AppService
   app.post<{ Params: { profileId: string } }>('/api/profiles/:profileId/clone', async (request, reply) => {
     const input = CloneProfileSchema.parse(request.body);
     return reply.code(201).send(services.profiles.cloneProfile(request.params.profileId, input));
+  });
+
+  app.post<{ Params: { profileId: string } }>('/api/profiles/:profileId/restore', async (request) => {
+    const input = RestoreProfileRequestSchema.parse(request.body);
+    return services.profiles.restoreProfileRevision(request.params.profileId, input);
   });
 
   app.post<{ Params: { profileId: string } }>('/api/profiles/:profileId/archive', async (request) => {
