@@ -88,3 +88,15 @@ npm run test:all
 ```
 
 More detail for operators is in [`docs/operator.md`](./docs/operator.md). The public website lives separately under `web/` and never mounts application data or calls the app runtime. Changent is MIT licensed (see [`LICENSE`](./LICENSE)).
+
+## Public links
+
+- Website and documentation: `web/` (primary landing page, docs, copyable examples, SEO/discovery assets)
+- GitHub repository: <https://github.com/tellscode/changent>
+- Releases: <https://github.com/tellscode/changent/releases/latest>
+- Examples: see `web/next-app/src/content/examples.ts` and the `/examples` route
+- Issues and contributions: <https://github.com/tellscode/changent/issues>
+- License: MIT — free and open source; use it, change it, share it. See [`LICENSE`](./LICENSE).
+- Release packaging and maintainer checklist: [`docs/release.md`](./docs/release.md)
+
+![Changent project workspace](web/next-app/public/screenshots/current-workspace.png)

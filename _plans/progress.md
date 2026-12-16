@@ -4,9 +4,9 @@
 | --- | --- |
 | Plan | [`SPEC.md`](./SPEC.md) / [`features.json`](./features.json) / [`PROMPT.md`](./PROMPT.md) |
 | Last updated | 2026-12-16 |
-| Overall | **33 / 35 features done** |
+| Overall | **34 / 35 features done** |
 | Current focus | None |
-| Next eligible feature | **F-063 — Add the MIT license, public README, and release/download packaging** |
+| Next eligible feature | **F-052 — Run the final acceptance audit across the application and website** |
 
 `features.json` is the authoritative state for each feature. This file records the current focus, evidence, verification history, decisions, blockers, and counts. Counts here must always match the JSON.
 
@@ -22,11 +22,12 @@
 | 5 | Imports | 1 | 1 |
 | 6 | User interface | 8 | 8 |
 | 7 | Verification and operator delivery | 2 | 2 |
-| 8 | Promotional website, open-source release, and final closure | 3 | 5 |
-| **Total** | | **33** | **35** |
+| 8 | Promotional website, open-source release, and final closure | 4 | 5 |
+| **Total** | | **34** | **35** |
 
 ## Completed
 
+- **F-063 — MIT license, public README, and release/download packaging.** Added root MIT LICENSE with Copyright (c) 2026 Changent contributors, MIT metadata across all package manifests, prominent MIT/license links in README and site footer/landing callout, and updated public README with real screenshot, purpose, feature overview, quickstart, website/docs/examples/GitHub/release links, limitations, issue/contribution guidance, and license section. Added explicit-allowlist source release archive + SHA-256 tooling (`scripts/release-archive.mjs`, `scripts/verify-release-archive.mjs`, `scripts/verify-license-release.mjs`), tag-triggered GitHub Actions release workflow running quality gates and uploading archive/checksum, and documented maintainer-only tag/push/publish checklist (`docs/release.md`). Local dry run verified required files present, checksum valid, and `.git`, data, secrets, env secrets, runtime/generated files, dependencies, caches, databases, and target artifacts absent; no push/tag/publish performed.
 - **F-062 — Documentation, examples, discovery metadata, and site QA.** Added complete docs hub/nested pages with sidebar and previous/next navigation covering every SPEC §14.2 topic (getting started/prerequisites, install/first run, projects/restart/authorized, all item types, profiles/Current/headless/pins/apply/auto-apply, secrets/key handling, uploads/GitHub imports, history/rollback/drift, security/mounts, data/backup/troubleshooting/limitations/FAQ/license links); added accurate copyable Examples page covering provider block, context instructions, custom agent, skill bundle/import, secret references, and host workflow with clipboard feedback. Completed per-page titles/descriptions/canonical URLs, local OG/Twitter PNG and favicon, sitemap, robots, branded 404, local-only CSP/headers. Added site unit audit for exact URLs, docs topics, legacy removal, Docker structure isolation, and Make targets plus Playwright desktop/mobile landing/docs/examples/404/metadata/link/copy/theme/reduced-motion/overflow/axe tests.
 - **F-061 — Changent landing page and open-source promotion.** Built a distinctive responsive landing page with hero purpose statement, verified Download/View on GitHub primary CTAs visible above the fold on desktop and near top on mobile, real screenshot of the delivered app workspace captured by `scripts/capture-screenshots.mjs` with safe demo fixtures and meaningful alt text, problem/solution framing, feature showcase, how-it-works steps, security/local-first section, docs/examples highlights, prominent MIT open-source callout/links, final CTA, and footer with Docs/Examples/GitHub/Download/MIT license links. Supports light/dark preference with persistence, reduced motion, keyboard skip/navigation, local assets only, no trackers/CDNs, exact canonical URLs, and honest OpenCode reload/affiliation/non-hosted wording.
 - **F-060 — Changent Next.js site foundation and separate Docker structure.** Fully deleted the legacy copied web app and replaced `web/` with a new strict TypeScript Next.js 15 App Router site using standalone output: central public site config with exact default GitHub/download/site URLs, new Changent identity assets (logo/favicon/OG PNG), light/dark tokens, reduced-motion support, responsive local-asset-only layout, CSP/security headers, branded 404, sitemap/robots, public-only `.env.example`, `web/README.md`, dev/prod Compose files with distinct `changent-site` identity, loopback `WEB_PORT` publishing, healthchecks/restart policies and no application data/key/project/app-compose/Docker-socket mounts, dev and multi-stage non-root prod Dockerfiles, site-only root Makefile targets, and site container smoke script with real Docker-unavailable skip. Unit checks prove legacy packages/assets/env/content are gone and lockfile/source/public contain no legacy branding.
@@ -73,6 +74,9 @@ _None._
 
 | Date | Feature | Command | Result |
 | --- | --- | --- | --- |
+| 2026-12-16 | F-063 | `node scripts/release-archive.mjs --out /tmp/opencode/changent-release-dry-run && node scripts/verify-release-archive.mjs /tmp/opencode/changent-release-dry-run` | Pass (225 entries, SHA-256 checksum verified, required files present, forbidden paths/secrets/runtime/deps absent) |
+| 2026-12-16 | F-063 | `node scripts/verify-license-release.mjs` | Pass (MIT LICENSE/copyright/manifests, exact GitHub/download URLs, workflow tag trigger/upload, checklist, archive exclusions) |
+| 2026-12-16 | F-063 | `npm run lint && npm run typecheck && npm run test && npm run build` and site build/tests | Pass |
 | 2026-12-16 | F-062 | `cd web/next-app && npm run lint && npm run typecheck && npm run test && npm run build && npm run test:e2e` | Pass (5 unit tests, 4 Playwright tests covering docs/examples/links/copy/SEO/404/mobile/axe/local-only) |
 | 2026-12-16 | F-062 | `node scripts/verify-docs.mjs` | Pass (host commands/topics match Makefile) |
 | 2026-12-16 | F-062 | `node scripts/site-container-check.mjs` | Real SKIP: Docker not installed (site dev/prod smoke ready) |

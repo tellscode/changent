@@ -993,7 +993,7 @@
       "id": "F-063",
       "phase": 8,
       "title": "Add the MIT license, public README, and release/download packaging",
-      "status": "todo",
+      "status": "done",
       "depends_on": [
         "F-051",
         "F-062"

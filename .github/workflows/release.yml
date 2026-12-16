@@ -1,0 +1,49 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install root dependencies
+        run: npm ci
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+      - name: Run application quality gates
+        run: npm run lint && npm run typecheck && npm run test:coverage && npm run build && npm run test:browser
+      - name: Run host tool tests
+        run: python3 -m unittest discover -s tools/access/tests
+      - name: Install website dependencies and run website gates
+        run: |
+          cd web/next-app
+          npm ci
+          npm run lint
+          npm run typecheck
+          npm run test
+          npm run build
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+      - name: Build source release archive and checksum
+        run: |
+          node scripts/release-archive.mjs --out release
+          node scripts/verify-release-archive.mjs release
+          ls -l release
+      - name: Upload archive and checksum to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${GITHUB_REF_NAME}" release/*.tar.gz release/*.sha256 --clobber

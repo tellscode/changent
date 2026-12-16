@@ -24,7 +24,9 @@
     "e2e:server": "node scripts/e2e-server.mjs",
     "test:coverage": "npm run build -w @changent/shared && npm run test:coverage -w @changent/server",
     "test:container:e2e": "node scripts/container-e2e.mjs",
-    "coverage": "npm run test:coverage"
+    "coverage": "npm run test:coverage",
+    "release:pack": "node scripts/release-archive.mjs && node scripts/verify-release-archive.mjs",
+    "release:dry-run": "node scripts/release-archive.mjs --out /tmp/opencode/changent-release-dry-run && node scripts/verify-release-archive.mjs /tmp/opencode/changent-release-dry-run"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
