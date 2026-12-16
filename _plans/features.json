@@ -431,7 +431,7 @@
       "id": "F-023",
       "phase": 4,
       "title": "Implement managed ownership, staging, journaling, and crash recovery",
-      "status": "todo",
+      "status": "done",
       "depends_on": [
         "F-010",
         "F-022"

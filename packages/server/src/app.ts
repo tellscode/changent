@@ -77,6 +77,11 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
     app.addHook('onClose', async () => {
       services?.close();
     });
+    const recovered = await services.materializer.recoverAll();
+    const failed = recovered.filter((result) => result.required);
+    if (failed.length > 0) {
+      app.log.warn({ projects: failed.map((r) => r.projectId) }, 'some projects require recovery');
+    }
   }
 
   await app.register(fastifyMultipart, {

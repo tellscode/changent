@@ -122,4 +122,49 @@ export const MIGRATIONS: Migration[] = [
       CREATE INDEX idx_credentials_name ON credentials(name);
     `,
   },
+  {
+    version: 6,
+    name: 'managed_ownership_journals_preimages',
+    sql: `
+      CREATE TABLE managed_entries (
+        project_id TEXT NOT NULL,
+        path TEXT NOT NULL,
+        kind TEXT NOT NULL CHECK (kind IN ('file', 'dir')),
+        content_hash TEXT,
+        mode INTEGER NOT NULL,
+        secret_bearing INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (project_id, path)
+      );
+
+      CREATE TABLE pre_images (
+        id TEXT PRIMARY KEY,
+        project_id TEXT NOT NULL,
+        path TEXT NOT NULL,
+        kind TEXT NOT NULL CHECK (kind IN ('baseline', 'drift')),
+        blob_hash TEXT NOT NULL,
+        nonce TEXT NOT NULL,
+        auth_tag TEXT NOT NULL,
+        plaintext_size INTEGER NOT NULL,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE TABLE apply_journals (
+        project_id TEXT PRIMARY KEY,
+        journal_id TEXT NOT NULL UNIQUE,
+        idempotency_key TEXT,
+        desired_manifest_json TEXT NOT NULL,
+        next_managed_json TEXT NOT NULL,
+        stale_managed_json TEXT NOT NULL,
+        staging_dir TEXT NOT NULL,
+        backup_dir TEXT NOT NULL,
+        takeover_config INTEGER NOT NULL DEFAULT 0,
+        baseline_preimage_id TEXT,
+        committed_at TEXT,
+        status TEXT NOT NULL DEFAULT 'active',
+        error_text TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+    `,
+  },
 ];

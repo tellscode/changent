@@ -6,12 +6,14 @@ import type { ProjectService } from './projects.js';
 import type { SecretResolver } from './resolver.js';
 import type { VersionStore } from './revisions.js';
 import type { BlobStore } from './storage/blobs.js';
+import type { Materializer } from './materializer.js';
 
 export class LibraryCompileRepository implements CompileRepository {
   constructor(
     private readonly library: LibraryService,
     private readonly versions: VersionStore,
     private readonly blobs: BlobStore,
+    private readonly materializer: Materializer,
   ) {}
 
   resolveItemVersion(itemId: string, versionId?: string | null): CompileItemVersion {
@@ -76,9 +78,8 @@ export class LibraryCompileRepository implements CompileRepository {
     throw new AppError('validation_failed', `Unsupported item category for ${row.slug}`, 400, { itemId });
   }
 
-  getManagedFiles(_projectId: string): Array<{ path: string; contentHash: string }> {
-    // Managed-path records are populated by the materializer; until present there is no previous set.
-    return [];
+  getManagedFiles(projectId: string): Array<{ path: string; contentHash: string }> {
+    return this.materializer.managedFileHashes(projectId);
   }
 }
 
@@ -94,8 +95,9 @@ export class CompilerService {
     versions: VersionStore,
     blobs: BlobStore,
     private readonly resolver: SecretResolver,
+    private readonly materializer: Materializer,
   ) {
-    this.repository = new LibraryCompileRepository(library, versions, blobs);
+    this.repository = new LibraryCompileRepository(library, versions, blobs, materializer);
   }
 
   compileProject(projectId: string, options: { configPathManaged?: boolean; previousManaged?: Array<{ path: string; contentHash: string }> } = {}): CompiledManifest {
@@ -104,7 +106,7 @@ export class CompilerService {
       {
         projectId,
         refs: state.current.refs,
-        configPathManaged: options.configPathManaged ?? false,
+        configPathManaged: options.configPathManaged ?? this.materializer.isConfigManaged(projectId),
       },
       this.repository,
       this.resolver,
@@ -113,7 +115,7 @@ export class CompilerService {
 
   previewProject(projectId: string, options: { configPathManaged?: boolean } = {}): CompilePreview {
     const manifest = this.compileProject(projectId, options);
-    const previous = options.configPathManaged === undefined ? this.repository.getManagedFiles(projectId) : [];
+    const previous = this.materializer.managedFileHashes(projectId);
     return buildPreview(manifest, previous);
   }
 }
