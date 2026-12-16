@@ -4,6 +4,7 @@ import { PINNED_OPENCODE_VERSION, SLUG_RE, UUID_RE } from './constants.js';
 export * from './constants.js';
 export * from './revisions.js';
 export * from './items.js';
+export * from './skills.js';
 
 export const HealthResponseSchema = z.object({
   status: z.literal('ok'),

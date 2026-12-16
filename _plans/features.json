@@ -262,7 +262,7 @@
       "id": "F-014",
       "phase": 2,
       "title": "Implement skill-bundle library APIs and safe bundle ingestion",
-      "status": "todo",
+      "status": "done",
       "depends_on": [
         "F-011"
       ],

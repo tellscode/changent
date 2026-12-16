@@ -41,7 +41,7 @@ export interface VersionContent {
   value?: JsonValue;
   body?: string;
   content?: string;
-  skillFiles?: Array<{ path: string; hash: string; mode: number; executable: boolean; binary: boolean }>;
+  skillFiles?: Array<{ path: string; hash: string; size: number; mode: number; executable: boolean; binary: boolean }>;
   skillMeta?: Record<string, unknown>;
 }
 
@@ -552,6 +552,127 @@ export class LibraryService {
       });
       return this.getItem(itemId);
     });
+  }
+
+  /** Create an item whose content (e.g., skill bundle manifest) was prepared by another service. */
+  createPreparedItem(input: {
+    category: ItemCategory;
+    slug: string;
+    displayName: string;
+    description?: string;
+    contentHash: string;
+    metadata: VersionContent;
+    provenance: Provenance;
+  }): ItemDetail {
+    const slugCheck = SlugSchema.safeParse(input.slug);
+    if (!slugCheck.success) throw validation('Invalid slug', { field: 'slug' });
+    const existing = this.database.db
+      .prepare('SELECT id FROM items WHERE category = ? AND slug = ?')
+      .get(input.category, input.slug);
+    if (existing) {
+      throw new AppError('validation_failed', `A ${categoryLabel(input.category)} with slug "${input.slug}" already exists`, 409, {
+        field: 'slug',
+      });
+    }
+    const now = nowIso();
+    const id = randomUUID();
+    const metadata: VersionContent = {
+      ...input.metadata,
+      category: input.category,
+      displayName: input.displayName,
+      ...(input.description ? { description: input.description } : {}),
+      provenance: input.provenance,
+    };
+    return this.database.transaction(() => {
+      this.database.db
+        .prepare(
+          `INSERT INTO items (id, category, slug, display_name, description, created_at, archived_at, latest_version_id)
+           VALUES (?, ?, ?, ?, ?, ?, NULL, NULL)`,
+        )
+        .run(id, input.category, input.slug, input.displayName, input.description ?? null, now);
+      const version = this.versions.append({
+        resourceType: 'item',
+        resourceId: id,
+        contentHash: input.contentHash,
+        metadata: metadata as unknown as Record<string, unknown>,
+      });
+      this.database.db.prepare('UPDATE items SET latest_version_id = ? WHERE id = ?').run(version.id, id);
+      this.revisions.append({
+        kind: 'item.created',
+        itemId: id,
+        payload: {
+          category: input.category,
+          slug: input.slug,
+          displayName: input.displayName,
+          versionId: version.id,
+          versionNumber: version.versionNumber,
+          contentHash: input.contentHash,
+        },
+      });
+      return this.getItem(id);
+    });
+  }
+
+  /** Append a new version to an existing item using prepared content metadata. */
+  updatePreparedItem(
+    itemId: string,
+    input: {
+      expectedToken: string;
+      contentHash: string;
+      metadata: VersionContent;
+      displayName?: string;
+      description?: string | null;
+    },
+  ): ItemDetail {
+    const row = this.itemRow(itemId);
+    if (row.archived_at) throw validation('Archived items cannot be edited');
+    const currentToken = this.tokenFor(itemId);
+    if (input.expectedToken !== currentToken) throw staleState({ currentToken });
+    const displayName = input.displayName ?? row.display_name;
+    const description = input.description === undefined ? row.description : input.description;
+    const metadata: VersionContent = {
+      ...input.metadata,
+      displayName,
+      ...(description ? { description } : {}),
+    };
+    return this.database.transaction(() => {
+      const version = this.versions.append({
+        resourceType: 'item',
+        resourceId: itemId,
+        contentHash: input.contentHash,
+        metadata: metadata as unknown as Record<string, unknown>,
+      });
+      this.database.db
+        .prepare('UPDATE items SET display_name = ?, description = ?, latest_version_id = ? WHERE id = ?')
+        .run(displayName, description ?? null, version.id, itemId);
+      this.revisions.append({
+        kind: 'item.versioned',
+        itemId,
+        payload: {
+          category: row.category,
+          slug: row.slug,
+          displayName,
+          versionId: version.id,
+          versionNumber: version.versionNumber,
+          contentHash: input.contentHash,
+        },
+      });
+      return this.getItem(itemId);
+    });
+  }
+
+  latestVersionForInternal(itemId: string): StoredItemVersion {
+    const row = this.itemRow(itemId);
+    const version = this.versions.getById(row.latest_version_id ?? '');
+    if (!version) throw new AppError('content_missing', 'Item latest version is missing', 500);
+    return {
+      ...version,
+      metadata: version.metadata as unknown as VersionContent & Record<string, unknown>,
+    };
+  }
+
+  rowForInternal(itemId: string): ItemRow {
+    return this.itemRow(itemId);
   }
 
   itemExists(itemId: string): boolean {

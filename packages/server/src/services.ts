@@ -1,6 +1,8 @@
 import { join } from 'node:path';
 import type { ServerConfig } from './config.js';
 import { LibraryService } from './library.js';
+import { SkillIngestor } from './skill-ingest.js';
+import { SkillService } from './skill-service.js';
 import { RevisionService, VersionStore } from './revisions.js';
 import { BlobStore } from './storage/blobs.js';
 import { MetadataDatabase } from './storage/database.js';
@@ -12,6 +14,8 @@ export interface AppServices {
   revisions: RevisionService;
   versions: VersionStore;
   library: LibraryService;
+  ingestor: SkillIngestor;
+  skills: SkillService;
   close: () => void;
 }
 
@@ -22,6 +26,8 @@ export function createServices(dataDir: string, _config?: ServerConfig): AppServ
   const revisions = new RevisionService(database);
   const versions = new VersionStore(database);
   const library = new LibraryService(database, blobs, revisions, versions);
+  const ingestor = new SkillIngestor(dataDir);
+  const skills = new SkillService(blobs, library, ingestor);
   return {
     dataDir,
     database,
@@ -29,6 +35,8 @@ export function createServices(dataDir: string, _config?: ServerConfig): AppServ
     revisions,
     versions,
     library,
+    ingestor,
+    skills,
     close: () => database.close(),
   };
 }

@@ -26,7 +26,9 @@
     "@types/better-sqlite3": "^7.6.13",
     "@types/node": "^22.10.2",
     "@types/yauzl": "^2.10.3",
+    "@types/yazl": "^3.3.1",
     "tsx": "^4.19.2",
-    "vitest": "^2.1.8"
+    "vitest": "^2.1.8",
+    "yazl": "^3.3.1"
   }
 }

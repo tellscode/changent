@@ -17,6 +17,7 @@ import { registerErrorHandling, registerSecurity, createCsrfToken } from './secu
 import { TargetResolver, TargetUnavailableError } from './targets.js';
 import { createServices, type AppServices } from './services.js';
 import { registerLibraryRoutes } from './routes/library.js';
+import { registerSkillRoutes } from './routes/skills.js';
 
 export interface AppOptions {
   version?: string;
@@ -74,7 +75,10 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
     });
   }
 
-  await app.register(fastifyMultipart, { limits: { fileSize: 30 * 1024 * 1024, files: 8, fields: 20 } });
+  await app.register(fastifyMultipart, {
+    preservePath: true,
+    limits: { fileSize: 30 * 1024 * 1024, files: 1002, fields: 20 },
+  });
   const csrfToken = createCsrfToken();
   const resolver = new TargetResolver(config.manifestPath, config.targetsRoot);
   registerSecurity(app, config, csrfToken);
@@ -102,6 +106,7 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
   }));
   if (services) {
     registerLibraryRoutes(app, services);
+    registerSkillRoutes(app, services);
   }
 
   app.get<{ Params: { projectId: string } }>('/api/projects/:projectId/target-status', async (request) => {
