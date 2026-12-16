@@ -1,4 +1,6 @@
+import { basename } from 'node:path';
 import type { FastifyInstance } from 'fastify';
+import { ValidationError } from '../errors.js';
 import {
   CreateItemSchema,
   ItemCategorySchema,
@@ -64,6 +66,57 @@ export function registerLibraryRoutes(app: FastifyInstance, services: AppService
       };
     },
   );
+
+
+  app.post('/api/items/upload-agent', async (request, reply) => {
+    if (!request.isMultipart()) {
+      throw new ValidationError('Agent upload requires multipart/form-data', { field: 'file' });
+    }
+    const fields: Record<string, string> = {};
+    let content: Buffer | null = null;
+    let originalName = '';
+    for await (const part of request.parts()) {
+      if (part.type === 'file') {
+        if (part.fieldname !== 'file') {
+          part.file.resume();
+          continue;
+        }
+        const chunks: Buffer[] = [];
+        let total = 0;
+        for await (const chunk of part.file) {
+          total += chunk.length;
+          if (total > 1024 * 1024) {
+            throw new ValidationError('Agent file exceeds 1 MiB', { field: 'file', issue: 'too_large' });
+          }
+          chunks.push(Buffer.from(chunk));
+        }
+        if (part.file.truncated) {
+          throw new ValidationError('Agent file exceeds 1 MiB', { field: 'file', issue: 'too_large' });
+        }
+        originalName = basename(part.filename ?? 'agent.md');
+        content = Buffer.concat(chunks);
+      } else {
+        fields[part.fieldname] = String(part.value);
+      }
+    }
+    if (!content) throw new ValidationError('Agent file is required', { field: 'file' });
+    if (!originalName.toLowerCase().endsWith('.md')) {
+      throw new ValidationError('Agent upload must be a .md file', { field: 'file' });
+    }
+    if (!fields.slug || !fields.displayName) {
+      throw new ValidationError('slug and displayName fields are required', { field: 'slug' });
+    }
+    const item = services.library.createItem(
+      {
+        category: 'agent',
+        slug: fields.slug,
+        displayName: fields.displayName,
+        content: content.toString('utf8'),
+      },
+      { source: 'upload', originalName, importedAt: new Date().toISOString() },
+    );
+    return reply.code(201).send(item);
+  });
 
   app.post<{ Params: { itemId: string } }>('/api/items/:itemId/archive', async (request) => {
     const body = (request.body ?? {}) as { expectedToken?: string };

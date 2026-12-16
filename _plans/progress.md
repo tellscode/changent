@@ -4,9 +4,9 @@
 | --- | --- |
 | Plan | [`SPEC.md`](./SPEC.md) / [`features.json`](./features.json) / [`PROMPT.md`](./PROMPT.md) |
 | Last updated | 2026-12-16 |
-| Overall | **7 / 35 features done** |
+| Overall | **8 / 35 features done** |
 | Current focus | None |
-| Next eligible feature | **F-013 — Implement the custom agent library and validation** |
+| Next eligible feature | **F-014 — Implement skill-bundle library APIs and safe bundle ingestion** |
 
 `features.json` is the authoritative state for each feature. This file records the current focus, evidence, verification history, decisions, blockers, and counts. Counts here must always match the JSON.
 
@@ -16,17 +16,18 @@
 | --- | --- | ---: | ---: |
 | 0 | Foundation and access boundary | 4 | 4 |
 | 1 | Persistence and history | 2 | 2 |
-| 2 | Library, profiles, and project state | 1 | 5 |
+| 2 | Library, profiles, and project state | 2 | 5 |
 | 3 | Credentials | 0 | 2 |
 | 4 | Compilation, apply, and rollback | 0 | 6 |
 | 5 | Imports | 0 | 1 |
 | 6 | User interface | 0 | 8 |
 | 7 | Verification and operator delivery | 0 | 2 |
 | 8 | Promotional website, open-source release, and final closure | 0 | 5 |
-| **Total** | | **7** | **35** |
+| **Total** | | **8** | **35** |
 
 ## Completed
 
+- **F-013 — Custom agent library and validation.** Added YAML-frontmatter agent validation (`agent-validation.ts`) pinned to OpenCode 1.19.6 (requires description, validates mode primary/subagent/all, rejects malformed/unclosed frontmatter and reserved built-in agent names, size limit 1 MiB), agent create/edit/version-history/archive through the library service, multipart `.md` upload route with sanitized original filename, provenance (`source: upload`), and validation, plus representative fixtures under `packages/server/test/fixtures/agents/` and `docs/opencode-version.md`. Tests cover valid/malformed/reserved fixtures, version immutability, archive, and multipart upload field-level errors.
 - **F-012 — Config-block and context-document library APIs.** Added `items` migration tables, shared Zod item schemas (`items.ts`), `LibraryService` with config-block and context-document create/get/edit-as-new-version/version history/archive, immutable slugs and display-name edits, config-key validation (non-empty, <=128, no control chars, reserved `instructions`), JSON values, UTF-8 Markdown bodies, placeholder templates untouched, reference-aware archive blocking with profile/project IDs, archived exclusion, unattached/reference counts, bounded search/filter/pagination, and stable errors. Registered `/api/items` routes with CSRF, bootstrap storage service wiring, and Zod validation mapping. Tests cover validation, duplicate slugs, equal keys across blocks, immutable versions, stale tokens, archive blocking/release, pagination, and real HTTP flows.
 - **F-011 — Immutable versions, append-only revisions, and concurrency tokens.** Added `revisions` and `versions` tables with SQLite triggers rejecting UPDATE/DELETE, plus `RevisionService` (monotonic UUID/sequence revisions, parent links, paginated bounded listings, project filtering, generic `appendRestore` with `restoredFrom`) and `VersionStore` (immutable numbered content-addressed records). Shared `revisions.ts` defines kinds/schemas, ETag-style `rev:<seq>` state tokens with `stale_state` rejection, and recursive payload redaction validator rejecting credential value fields. Tests cover monotonicity across restart, SQL immutability, stale concurrent writers, restore links, payload redaction, and listing bounds.
 - **F-010 — Implement durable storage, migrations, and content-addressed blobs.** `packages/server/src/storage/database.ts` opens SQLite in WAL mode with synchronous FULL, creates owner-only `/data` subdirectories (0700/0600), runs transactional migrations with pre-migration backups for destructive changes, and provides rollback-safe logical transactions. `storage/blobs.ts` stores immutable SHA-256 blobs with temp-write/fsync/rename/fsync-directory/read-back verification, deduplication, fault-injection hooks, and stale temp cleanup. `better-sqlite3` added to the server package. Tests cover init/reopen idempotency, permission bits, migration rollback, destructive backup, transaction rollback, blob dedup/verification, and interrupted writes.
@@ -47,6 +48,8 @@ _None._
 
 | Date | Feature | Command | Result |
 | --- | --- | --- | --- |
+| 2026-12-16 | F-013 | `npm run test -w @changent/server` | Pass (35 tests incl. 3 agent tests: fixtures, versioning, multipart upload/reserved/size) |
+| 2026-12-16 | F-013 | `npm run lint && npm run typecheck && npm run test && npm run build` | Pass |
 | 2026-12-16 | F-012 | `npm run test -w @changent/server` | Pass (32 tests incl. 6 library tests: validation, versions, archive refs, pagination, HTTP API) |
 | 2026-12-16 | F-012 | `npm run lint && npm run typecheck && npm run test && npm run build` | Pass |
 | 2026-12-16 | F-011 | `npm run test -w @changent/server` | Pass (26 tests incl. 5 revision/version tests: immutability, restart monotonicity, stale tokens, redaction, restore, pagination) |

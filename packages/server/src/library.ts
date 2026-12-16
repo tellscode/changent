@@ -11,6 +11,7 @@ import {
   type ItemVersionSummary,
   type JsonValue,
   type Provenance,
+  ProvenanceSchema,
   type UpdateItemInput,
 } from '@changent/shared';
 import { validateAgentMarkdown } from './agent-validation.js';
@@ -89,9 +90,10 @@ export class LibraryService {
       body?: string;
       content?: string;
       description?: string | null;
+      provenance?: Provenance;
     },
   ): { metadata: VersionContent } {
-    const provenance: Provenance = { source: 'authored', importedAt: nowIso() };
+    const provenance: Provenance = input.provenance ?? { source: 'authored', importedAt: nowIso() };
     if (category === 'config') {
       if (input.configKey === undefined) throw validation('configKey is required');
       const err = validateConfigKey(input.configKey);
@@ -220,8 +222,9 @@ export class LibraryService {
     };
   }
 
-  createItem(rawInput: CreateItemInput): ItemDetail {
+  createItem(rawInput: CreateItemInput, provenanceOverride?: Provenance): ItemDetail {
     const input = CreateItemSchema.parse(rawInput);
+    const provenance = provenanceOverride ? ProvenanceSchema.parse(provenanceOverride) : undefined;
     const slugCheck = SlugSchema.safeParse(input.slug);
     if (!slugCheck.success) {
       throw validation('Slug must be lower-case letters, digits, and single hyphens', { field: 'slug' });
@@ -243,10 +246,10 @@ export class LibraryService {
       input.category,
       input.slug,
       input.category === 'config'
-        ? { configKey: input.configKey, value: input.value }
+        ? { configKey: input.configKey, value: input.value, provenance }
         : input.category === 'context'
-          ? { body: input.body }
-          : { content: input.content },
+          ? { body: input.body, provenance }
+          : { content: input.content, provenance },
     );
     const now = nowIso();
     const id = randomUUID();

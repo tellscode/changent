@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Fastify, { type FastifyInstance } from 'fastify';
 import fastifyStatic from '@fastify/static';
+import fastifyMultipart from '@fastify/multipart';
 import {
   BootstrapResponseSchema,
   PINNED_OPENCODE_VERSION,
@@ -73,6 +74,7 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
     });
   }
 
+  await app.register(fastifyMultipart, { limits: { fileSize: 30 * 1024 * 1024, files: 8, fields: 20 } });
   const csrfToken = createCsrfToken();
   const resolver = new TargetResolver(config.manifestPath, config.targetsRoot);
   registerSecurity(app, config, csrfToken);
