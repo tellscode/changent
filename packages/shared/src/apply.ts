@@ -94,3 +94,72 @@ export const ApplyProfileRequestSchema = z.object({
   takeoverConfig: z.boolean().optional(),
 });
 export type ApplyProfileRequest = z.infer<typeof ApplyProfileRequestSchema>;
+
+export const SnapshotLogicalFileSchema = z.object({
+  path: z.string(),
+  mode: z.number().int(),
+  secretBearing: z.boolean(),
+  binary: z.boolean(),
+  logicalHash: z.string(),
+  logicalTemplate: z.string().optional(),
+  contentHash: z.string().optional(),
+});
+export type SnapshotLogicalFile = z.infer<typeof SnapshotLogicalFileSchema>;
+
+export const SnapshotLogicalDiffSchema = z.object({
+  added: z.array(SnapshotLogicalFileSchema),
+  removed: z.array(SnapshotLogicalFileSchema),
+  changed: z.array(
+    z.object({
+      path: z.string(),
+      before: SnapshotLogicalFileSchema,
+      after: SnapshotLogicalFileSchema,
+    }),
+  ),
+});
+export type SnapshotLogicalDiff = z.infer<typeof SnapshotLogicalDiffSchema>;
+
+export const SnapshotDetailSchema = ApplySnapshotSchema.extend({
+  logicalFiles: z.array(SnapshotLogicalFileSchema),
+  logicalDiff: SnapshotLogicalDiffSchema,
+});
+export type SnapshotDetail = z.infer<typeof SnapshotDetailSchema>;
+
+export const RestoreResultSchema = ApplyResultSchema.extend({
+  restoredFrom: z.string(),
+  currentRevisionId: z.string(),
+  currentRevisionSeq: z.number().int().positive(),
+  pinnedRefs: z.array(z.object({ itemId: z.string(), versionId: z.string() })),
+});
+export type RestoreResult = z.infer<typeof RestoreResultSchema>;
+
+export const ProjectHistoryEntrySchema = z.object({
+  id: z.string(),
+  seq: z.number().int().positive(),
+  timestamp: z.string(),
+  kind: z.string(),
+  summary: z.string(),
+  snapshotId: z.string().nullable(),
+  restoredFrom: z.string().nullable(),
+  trigger: z.string().nullable(),
+  resolvedItemVersions: z.array(ResolvedItemVersionSchema).default([]),
+  managedPaths: z.array(z.string()).default([]),
+  logicalDiff: SnapshotLogicalDiffSchema.optional(),
+});
+export type ProjectHistoryEntry = z.infer<typeof ProjectHistoryEntrySchema>;
+
+export const ProjectHistoryResponseSchema = z.object({
+  entries: z.array(ProjectHistoryEntrySchema),
+  total: z.number().int().nonnegative(),
+  limit: z.number().int().positive(),
+  offset: z.number().int().nonnegative(),
+  nextOffset: z.number().int().nonnegative().nullable(),
+});
+export type ProjectHistoryResponse = z.infer<typeof ProjectHistoryResponseSchema>;
+
+export const RestoreRequestSchema = z.object({
+  snapshotId: z.string().min(1),
+  idempotencyKey: z.string().min(1).max(128).optional(),
+  takeoverConfig: z.boolean().optional(),
+});
+export type RestoreRequest = z.infer<typeof RestoreRequestSchema>;

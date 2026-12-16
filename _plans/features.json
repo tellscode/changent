@@ -519,7 +519,7 @@
       "id": "F-026",
       "phase": 4,
       "title": "Implement project rollback with pinned versions",
-      "status": "todo",
+      "status": "done",
       "depends_on": [
         "F-024",
         "F-025"

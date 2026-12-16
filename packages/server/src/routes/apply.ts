@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { ApplyProfileRequestSchema, ApplyRequestSchema } from '@changent/shared';
+import { ApplyProfileRequestSchema, ApplyRequestSchema, RestoreRequestSchema } from '@changent/shared';
 import { ValidationError } from '../errors.js';
 import type { AppServices } from '../services.js';
 
@@ -49,13 +49,26 @@ export function registerApplyRoutes(app: FastifyInstance, services: AppServices)
   app.get<{ Params: { projectId: string; snapshotId: string } }>(
     '/api/projects/:projectId/snapshots/:snapshotId',
     async (request) => {
-      const snapshot = services.applyEngine.getSnapshot(request.params.snapshotId);
-      if (!snapshot || snapshot.projectId !== request.params.projectId) {
-        throw new ValidationError('Snapshot not found', { field: 'snapshotId' });
-      }
-      return snapshot;
+      return services.applyEngine.getSnapshotDetail(request.params.projectId, request.params.snapshotId);
     },
   );
+
+  app.post<{ Params: { projectId: string } }>('/api/projects/:projectId/restore', async (request) => {
+    const body = RestoreRequestSchema.parse(request.body ?? {});
+    const key = idempotencyKeyFrom(request, body.idempotencyKey);
+    return services.applyEngine.restoreProject(request.params.projectId, body.snapshotId, {
+      idempotencyKey: key,
+      ...(body.takeoverConfig ? { takeoverConfig: true } : {}),
+    });
+  });
+
+  app.get<{ Params: { projectId: string } }>('/api/projects/:projectId/history', async (request) => {
+    const query = request.query as { limit?: string; offset?: string };
+    return services.applyEngine.listHistory(request.params.projectId, {
+      ...(query.limit !== undefined ? { limit: Number(query.limit) } : {}),
+      ...(query.offset !== undefined ? { offset: Number(query.offset) } : {}),
+    });
+  });
 
   app.get<{ Params: { projectId: string } }>('/api/projects/:projectId/operations', async (request) => {
     const query = request.query as { limit?: string; offset?: string };

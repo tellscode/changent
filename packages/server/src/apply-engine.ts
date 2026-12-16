@@ -10,8 +10,14 @@ import {
   type ApplyResult,
   type ApplySnapshot,
   type ApplyStatus,
+  ProjectHistoryResponseSchema,
+  RestoreResultSchema,
+  SnapshotDetailSchema,
   type ApplyTrigger,
   type DriftAction,
+  type ProjectHistoryEntry,
+  type RestoreResult,
+  type SnapshotDetail,
   type DriftEntry,
   type DriftReport,
   type DriftResolutionResult,
@@ -394,6 +400,7 @@ export class ApplyEngine {
     takeoverConfig: boolean;
     kind: string;
     extraPreimageIds?: string[];
+    restoredFrom?: string;
   }): Promise<ApplyResult> {
     const result = await this.options.materializer.apply(input.projectId, input.manifest, {
       takeoverConfig: input.takeoverConfig,
@@ -410,6 +417,7 @@ export class ApplyEngine {
     const revision = this.options.revisions.append({
       kind: 'apply.succeeded',
       projectId: input.projectId,
+      ...(input.restoredFrom ? { restoredFrom: input.restoredFrom } : {}),
       payload: {
         snapshotId: snapshot.id,
         trigger: input.trigger,
@@ -1067,6 +1075,319 @@ export class ApplyEngine {
       revisionId: revision.id,
       revisionSeq: revision.seq,
       drift: this.detectDrift(projectId),
+    });
+  }
+
+  private resolveSourceRevisionId(projectId: string, snapshotId: string): string {
+    const rows = this.db
+      .prepare(
+        "SELECT id, payload_json FROM revisions WHERE project_id = ? AND kind IN ('apply.succeeded', 'drift.resolved') ORDER BY seq DESC",
+      )
+      .all(projectId) as Array<{ id: string; payload_json: string }>;
+    for (const row of rows) {
+      try {
+        const payload = JSON.parse(row.payload_json) as { snapshotId?: string };
+        if (payload.snapshotId === snapshotId) return row.id;
+      } catch {
+        // ignore malformed historical row
+      }
+    }
+    return snapshotId;
+  }
+
+  private logicalFilesForSnapshot(snapshot: ApplySnapshot): SnapshotDetail['logicalFiles'] {
+    return snapshot.files
+      .map((file) => {
+        let logicalTemplate: string | undefined;
+        if (file.templateBlobHash && !file.binary) {
+          const blob = this.options.blobs.get(file.templateBlobHash);
+          if (blob) logicalTemplate = blob.toString('utf8');
+        }
+        return {
+          path: file.path,
+          mode: file.mode,
+          secretBearing: file.secretBearing,
+          binary: file.binary,
+          logicalHash: file.logicalHash,
+          ...(logicalTemplate !== undefined ? { logicalTemplate } : {}),
+          ...(file.secretBearing || file.binary ? {} : { contentHash: file.contentHash }),
+        };
+      })
+      .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  }
+
+  private previousSnapshot(projectId: string, snapshot: ApplySnapshot): ApplySnapshot | null {
+    const row = this.db
+      .prepare(
+        `SELECT * FROM apply_snapshots
+         WHERE project_id = ? AND (created_at < ? OR (created_at = ? AND id < ?))
+         ORDER BY created_at DESC, id DESC LIMIT 1`,
+      )
+      .get(projectId, snapshot.createdAt, snapshot.createdAt, snapshot.id) as SnapshotRow | undefined;
+    return row ? snapshotFromRow(row) : null;
+  }
+
+  private diffLogicalFiles(
+    before: SnapshotDetail['logicalFiles'],
+    after: SnapshotDetail['logicalFiles'],
+  ): SnapshotDetail['logicalDiff'] {
+    const beforeMap = new Map(before.map((f) => [f.path, f]));
+    const afterMap = new Map(after.map((f) => [f.path, f]));
+    const added = [];
+    const removed = [];
+    const changed = [];
+    for (const [path, afterFile] of afterMap) {
+      const beforeFile = beforeMap.get(path);
+      if (!beforeFile) {
+        added.push(afterFile);
+        continue;
+      }
+      const logicalChanged = afterFile.logicalHash !== beforeFile.logicalHash;
+      const binaryChanged =
+        (afterFile.binary || beforeFile.binary) &&
+        (afterFile.contentHash !== beforeFile.contentHash || afterFile.logicalHash !== beforeFile.logicalHash);
+      const modeChanged = afterFile.mode !== beforeFile.mode;
+      if (logicalChanged || binaryChanged || modeChanged) {
+        changed.push({ path, before: beforeFile, after: afterFile });
+      }
+    }
+    for (const [path, beforeFile] of beforeMap) {
+      if (!afterMap.has(path)) removed.push(beforeFile);
+    }
+    const sortFn = (a: { path: string }, b: { path: string }) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+    added.sort(sortFn);
+    removed.sort(sortFn);
+    changed.sort(sortFn);
+    return { added, removed, changed };
+  }
+
+  getSnapshotDetail(projectId: string, snapshotId: string): SnapshotDetail {
+    const row = this.db.prepare('SELECT * FROM apply_snapshots WHERE id = ?').get(snapshotId) as SnapshotRow | undefined;
+    if (!row || row.project_id !== projectId) throw new AppError('not_found', 'Snapshot not found', 404);
+    const snapshot = snapshotFromRow(row);
+    const logicalFiles = this.logicalFilesForSnapshot(snapshot);
+    const previous = this.previousSnapshot(projectId, snapshot);
+    const logicalDiff = this.diffLogicalFiles(
+      previous ? this.logicalFilesForSnapshot(previous) : [],
+      logicalFiles,
+    );
+    return SnapshotDetailSchema.parse({ ...snapshot, logicalFiles, logicalDiff });
+  }
+
+  private findProjectRestoredRevision(projectId: string, snapshotId: string, maxSeq?: number): { id: string; seq: number } | null {
+    const rows = this.db
+      .prepare("SELECT seq, id, payload_json FROM revisions WHERE project_id = ? AND kind = 'project.restored' ORDER BY seq DESC")
+      .all(projectId) as Array<{ seq: number; id: string; payload_json: string }>;
+    for (const row of rows) {
+      if (maxSeq !== undefined && row.seq > maxSeq) continue;
+      try {
+        const payload = JSON.parse(row.payload_json) as { snapshotId?: string };
+        if (payload.snapshotId === snapshotId) return { id: row.id, seq: row.seq };
+      } catch {
+        // ignore
+      }
+    }
+    return null;
+  }
+
+  async restoreProject(
+    projectId: string,
+    snapshotId: string,
+    options: { idempotencyKey?: string; takeoverConfig?: boolean } = {},
+  ): Promise<RestoreResult> {
+    return this.scheduleProject(projectId, async () => {
+      const idempotencyKey = options.idempotencyKey ?? `restore-${randomUUID()}`;
+      const existing = this.findOperationByKey(projectId, idempotencyKey);
+      if (existing) return this.replayRestore(existing);
+      const started = Date.now();
+      try {
+        this.options.projects.getState(projectId);
+        if (this.options.materializer.recoveryRequired(projectId).required) {
+          throw new RecoveryRequiredError();
+        }
+        const drift = this.detectDrift(projectId);
+        if (drift.drifted) {
+          throw new AppError('drift_detected', 'External changes detected; resolve drift before restoring', 409, {
+            paths: drift.paths,
+            entries: drift.entries,
+          });
+        }
+        const target = this.options.resolver.resolveProject(projectId);
+        if (!target.available) throw new AppError('target_unavailable', 'Project target is unavailable', 409);
+        const snapshotRow = this.db
+          .prepare('SELECT * FROM apply_snapshots WHERE id = ? AND project_id = ?')
+          .get(snapshotId, projectId) as SnapshotRow | undefined;
+        if (!snapshotRow) throw new AppError('not_found', 'Apply snapshot not found for this project', 404);
+        const snapshot = snapshotFromRow(snapshotRow);
+        const refs = snapshot.resolvedItemVersions.map((v) => ({ itemId: v.itemId, versionId: v.versionId }));
+        // Preflight validates restored composition, credentials, and ownership before touching Current/files.
+        const manifest = this.options.compiler.compileRefs(projectId, refs, {
+          configPathManaged: snapshot.configManagedNext,
+        });
+        this.options.materializer.preflightManifest(projectId, manifest, {
+          ...(options.takeoverConfig ? { takeoverConfig: true } : {}),
+        });
+        const sourceRevisionId = this.resolveSourceRevisionId(projectId, snapshotId);
+        const baseline = Object.fromEntries(refs.map((ref) => [ref.itemId, ref.versionId]));
+        const projectRestoredRevision = this.options.database.transaction(() => {
+          const rev = this.options.revisions.append({
+            kind: 'project.restored',
+            projectId,
+            restoredFrom: sourceRevisionId,
+            payload: {
+              snapshotId,
+              restoredFrom: sourceRevisionId,
+              current: { refs },
+            },
+          });
+          this.db
+            .prepare(
+              'UPDATE project_states SET current_json = ?, baseline_json = ?, updated_at = ?, current_seq = ? WHERE project_id = ?',
+            )
+            .run(JSON.stringify({ refs }), JSON.stringify(baseline), new Date().toISOString(), rev.seq, projectId);
+          return rev;
+        });
+        const applyResult = await this.performMaterializeAndRecord({
+          projectId,
+          manifest,
+          trigger: 'restore',
+          sourceProfileId: null,
+          currentSeq: projectRestoredRevision.seq,
+          idempotencyKey,
+          started,
+          takeoverConfig: options.takeoverConfig ?? false,
+          kind: 'restore',
+          restoredFrom: sourceRevisionId,
+        });
+        return RestoreResultSchema.parse({
+          ...applyResult,
+          restoredFrom: sourceRevisionId,
+          currentRevisionId: projectRestoredRevision.id,
+          currentRevisionSeq: projectRestoredRevision.seq,
+          pinnedRefs: refs.map((ref) => ({ itemId: ref.itemId, versionId: ref.versionId! })),
+        });
+      } catch (error) {
+        this.recordFailure({
+          projectId,
+          kind: 'restore',
+          trigger: 'restore',
+          idempotencyKey,
+          started,
+          error,
+        });
+        throw error;
+      }
+    });
+  }
+
+  private replayRestore(row: OperationRow): RestoreResult {
+    if (row.status !== 'succeeded' || !row.snapshot_id || !row.revision_seq) {
+      throw new AppError(row.error_code ?? 'internal_error', row.error_message ?? 'Restore failed', 409, {
+        replayed: true,
+        operationId: row.id,
+      });
+    }
+    const snapshotRow = this.db.prepare('SELECT * FROM apply_snapshots WHERE id = ?').get(row.snapshot_id) as SnapshotRow | undefined;
+    if (!snapshotRow) throw new AppError('internal_error', 'Restore snapshot is missing', 500);
+    const snapshot = snapshotFromRow(snapshotRow);
+    const revision = this.options.revisions.getBySeq(row.revision_seq);
+    const restoredRevRow = this.db
+      .prepare(
+        "SELECT seq, id FROM revisions WHERE project_id = ? AND kind = 'project.restored' AND seq <= ? ORDER BY seq DESC LIMIT 1",
+      )
+      .get(row.project_id, row.revision_seq) as { seq: number; id: string } | undefined;
+    if (!restoredRevRow) throw new AppError('internal_error', 'Restore current revision is missing', 500);
+    const restoredRev = restoredRevRow;
+    return RestoreResultSchema.parse({
+      snapshot,
+      operation: operationFromRow(row),
+      revisionId: revision.id,
+      revisionSeq: revision.seq,
+      replayed: true,
+      restoredFrom: revision.restoredFrom ?? row.snapshot_id,
+      currentRevisionId: restoredRev.id,
+      currentRevisionSeq: restoredRev.seq,
+      pinnedRefs: snapshot.resolvedItemVersions.map((v) => ({ itemId: v.itemId, versionId: v.versionId })),
+    });
+  }
+
+  listHistory(projectId: string, query: { limit?: number; offset?: number } = {}): {
+    entries: ProjectHistoryEntry[];
+    total: number;
+    limit: number;
+    offset: number;
+    nextOffset: number | null;
+  } {
+    this.options.projects.getState(projectId);
+    const limit = query.limit ?? 50;
+    const offset = query.offset ?? 0;
+    if (!Number.isInteger(limit) || limit < 1 || limit > 200) throw new AppError('validation_failed', 'Invalid limit');
+    if (!Number.isInteger(offset) || offset < 0) throw new AppError('validation_failed', 'Invalid offset');
+    const totalRow = this.db
+      .prepare('SELECT COUNT(*) AS n FROM revisions WHERE project_id = ?')
+      .get(projectId) as { n: number };
+    const revisionRows = this.db
+      .prepare('SELECT * FROM revisions WHERE project_id = ? ORDER BY seq DESC LIMIT ? OFFSET ?')
+      .all(projectId, limit, offset) as Array<{
+      seq: number;
+      id: string;
+      timestamp: string;
+      kind: string;
+      restored_from: string | null;
+      payload_json: string;
+    }>;
+    const entries: ProjectHistoryEntry[] = revisionRows.map((row) => {
+      const payload = JSON.parse(row.payload_json) as Record<string, unknown>;
+      const snapshotId = typeof payload.snapshotId === 'string' ? payload.snapshotId : null;
+      let resolvedItemVersions: ProjectHistoryEntry['resolvedItemVersions'] = [];
+      let managedPaths: string[] = [];
+      let logicalDiff: ProjectHistoryEntry['logicalDiff'];
+      if (snapshotId) {
+        const snapshot = this.getSnapshot(snapshotId);
+        if (snapshot) {
+          resolvedItemVersions = snapshot.resolvedItemVersions;
+          managedPaths = snapshot.files.map((f) => f.path);
+          try {
+            logicalDiff = this.getSnapshotDetail(projectId, snapshotId).logicalDiff;
+          } catch {
+            logicalDiff = undefined;
+          }
+        }
+      }
+      const trigger = typeof payload.trigger === 'string' ? payload.trigger : null;
+      const summary =
+        row.kind === 'apply.succeeded'
+          ? `Applied ${managedPaths.length} managed path${managedPaths.length === 1 ? '' : 's'} (${trigger ?? 'manual'})`
+          : row.kind === 'project.restored'
+            ? `Restored project from snapshot${snapshotId ? ` ${snapshotId}` : ''}`
+            : row.kind === 'drift.resolved'
+              ? `Resolved external drift (${String(payload.action ?? 'resolve')})`
+              : row.kind === 'current.updated'
+                ? `Current selection changed (${String(payload.action ?? 'update')})`
+                : row.kind === 'current.auto_apply_changed'
+                  ? `Auto-apply ${payload.autoApply ? 'enabled' : 'disabled'}`
+                  : row.kind;
+      const entry: ProjectHistoryEntry = {
+        id: row.id,
+        seq: row.seq,
+        timestamp: row.timestamp,
+        kind: row.kind,
+        summary,
+        snapshotId,
+        restoredFrom: row.restored_from,
+        trigger,
+        resolvedItemVersions,
+        managedPaths,
+        ...(logicalDiff ? { logicalDiff } : {}),
+      };
+      return entry;
+    });
+    return ProjectHistoryResponseSchema.parse({
+      entries,
+      total: totalRow.n,
+      limit,
+      offset,
+      nextOffset: offset + limit < totalRow.n ? offset + limit : null,
     });
   }
 
