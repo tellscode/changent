@@ -4,9 +4,9 @@
 | --- | --- |
 | Plan | [`SPEC.md`](./SPEC.md) / [`features.json`](./features.json) / [`PROMPT.md`](./PROMPT.md) |
 | Last updated | 2026-12-16 |
-| Overall | **20 / 35 features done** |
+| Overall | **21 / 35 features done** |
 | Current focus | None |
-| Next eligible feature | **F-040 — Build the accessible application shell and typed client** |
+| Next eligible feature | **F-041 — Build the Library and item-authoring UI** |
 
 `features.json` is the authoritative state for each feature. This file records the current focus, evidence, verification history, decisions, blockers, and counts. Counts here must always match the JSON.
 
@@ -20,13 +20,14 @@
 | 3 | Credentials | 2 | 2 |
 | 4 | Compilation, apply, and rollback | 6 | 6 |
 | 5 | Imports | 1 | 1 |
-| 6 | User interface | 0 | 8 |
+| 6 | User interface | 1 | 8 |
 | 7 | Verification and operator delivery | 0 | 2 |
 | 8 | Promotional website, open-source release, and final closure | 0 | 5 |
-| **Total** | | **20** | **35** |
+| **Total** | | **21** | **35** |
 
 ## Completed
 
+- **F-040 — Accessible application shell and typed client.** Replaced the placeholder SPA with a React shell and typed API client: strict shared-schema parsing and stable error mapping, CSRF bootstrap/retry handling, idempotency headers, all typed client methods for items/profiles/projects/secrets/apply/drift/restore/imports, URL-backed router/links, project switcher, top navigation (Projects, Library, Secrets, Access & Help), global vault/target/pending/blocked status strip, connection info dialog with focus trap/Escape/focus restoration, error boundary and safe loading/error states, accessible component primitives, light/dark design tokens, local fonts/assets only, and responsive layout foundations. Added deterministic local E2E server, Playwright config with axe checks, component shell tests, and browser shell tests covering navigation, deep links/refresh, project switcher, dialog focus/escape, error rendering, and accessibility.
 - **F-030 — Pinned public GitHub imports.** Added shared import schemas and `GitHubImporter` with injectable transport + Node HTTPS transport, strict `owner/repo` / public `github.com` URL parsing, allowlisted GitHub HTTPS hosts enforced on every redirect with bounded redirects/timeouts/download size, ref resolution to full commit SHA via GitHub API, archive download sanitized through the shared ZIP/quarantine pipeline, candidate discovery for root/nested skill bundles and valid agent Markdown, ambiguity reporting requiring explicit subpath, preview without library creation, and commit creating new items or explicit immutable updated versions with pinned GitHub provenance (resolved SHA/ref/repoPath) without enabling/altering profiles/projects. Added `/api/imports/github/preview` and `/commit` routes. Tests use a local fake transport only, covering preview/commit/update, branch movement immutability, ambiguity/subpath selection, private/rate-limit/missing refs, redirect escape and loop rejection, oversized downloads, zip-slip archives/quarantine cleanup, offline failure, and malformed URLs/hosts.
 - **F-027 — Item and profile history restore.** Added `LibraryService.restoreItemVersion` (appends new latest immutable version with older content/provenance and `restoredFrom` pointers, leaves all older versions immutable, redacted `item.restored` revision, triggers pending/auto-apply only for unpinned Current refs, rejects archived/missing/stale restores) and `ProfileService.restoreProfileRevision` (appends `profile.restored` revision with old selection and `restoredFrom`, keeps current name/description, validates selectable items, never touches project Current, naturally makes previously matching projects headless, rejects stale/archived/foreign revisions). Added shared restore request schemas and `/api/items/:itemId/restore`, `/api/items/:itemId/revisions`, `/api/profiles/:profileId/restore` routes. Tests cover pinned/unpinned item restoration with auto-apply, provenance/immutability, stale and archived cases, profile restore match/headless transitions without project mutation, archived-item/profile rejection, and append-only histories.
 - **F-026 — Project rollback with pinned versions.** Added shared restore/history/snapshot-detail schemas and `ApplyEngine` project restore flow: validates snapshot, drift/recovery/target availability, pinned composition/credentials, and ownership via preflight before touching Current or files; pins every restored item to its historical version; appends a `project.restored` Current revision and `apply.succeeded` apply revision linked by `restoredFrom`; re-renders with current credentials; records `restore` snapshot/operation; supports idempotency replay; preserves Current pinned state after post-preflight I/O failure while startup recovery converges targets. Added snapshot detail with placeholder-only logical files/diffs, paginated append-only project history including resolved item versions/managed paths/logical diffs, and `/restore` + `/history` routes. Tests cover restore after item updates/credential changes, pinned updates blocking library updates, missing-key/preflight/drift atomic failures, unmanaged collision preflight, crash recovery after preflight, append-only history/logical diffs/redaction, idempotency, and multi-project isolation.
@@ -60,6 +61,9 @@ _None._
 
 | Date | Feature | Command | Result |
 | --- | --- | --- | --- |
+| 2026-12-16 | F-040 | `npm run test -w @changent/web` | Pass (4 component tests: shell/status/nav, deep link, dialog focus/Escape, error state) |
+| 2026-12-16 | F-040 | `npm run test:browser` (`e2e/shell.spec.ts`) | Pass (5 Playwright tests incl. axe accessibility, keyboard nav, deep links, dialog, error) |
+| 2026-12-16 | F-040 | `npm run lint && npm run typecheck && npm run test && npm run build` | Pass |
 | 2026-12-16 | F-030 | `npm run test -w @changent/server` | Pass (100 tests incl. 4 GitHub importer tests with fake transport: parsing/allowlist, preview/ambiguity/commit, pinned updates/branch movement, failure/SSRF/archive/offline cases) |
 | 2026-12-16 | F-030 | `npm run lint && npm run typecheck && npm run test && npm run build` | Pass |
 | 2026-12-16 | F-027 | `npm run test -w @changent/server` | Pass (96 tests incl. 2 restore-entity tests: item restore pins/auto/provenance/archive/stale, profile restore selection/headless/archive/stale) |

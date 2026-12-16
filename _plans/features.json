@@ -607,7 +607,7 @@
       "id": "F-040",
       "phase": 6,
       "title": "Build the accessible application shell and typed client",
-      "status": "todo",
+      "status": "done",
       "depends_on": [
         "F-004"
       ],

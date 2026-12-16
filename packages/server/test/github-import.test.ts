@@ -419,7 +419,7 @@ describe('GitHub preview, commit, update, and failure handling', () => {
     expect(v2.provenance).toMatchObject({ commitSha: SHA2, ref: 'main' });
     expect(fx.svc.skills.readFile(first.itemId, 'SKILL.md').data.toString('utf8')).toContain('# Review v2');
     expect(fx.svc.skills.readFile(first.itemId, 'SKILL.md', v1.latestVersionId).data.toString('utf8')).toBe(v1Body);
-    expect(() =>
+    await expect(
       fx.importer.commit({ repository: 'acme/skills', updateItemId: first.itemId, expectedToken: unchanged.token }),
     ).rejects.toBeInstanceOf(AppError);
     // Agent import + update provenance
