@@ -1507,12 +1507,13 @@ export class ApplyEngine {
       });
     }
     if (!lastSnapshot) {
+      const hasWork = manifest.files.length > 0 || manifest.configManagedNext;
       return ApplyStatusSchema.parse({
         ...base,
         state: 'pending',
         code: null,
-        message: 'Changes have not been applied yet',
-        pendingChanges: true,
+        message: hasWork ? 'Changes have not been applied yet' : 'No changes to apply',
+        pendingChanges: hasWork,
       });
     }
     const previousFiles = new Map(lastSnapshot.files.map((f) => [f.path, f]));
@@ -1544,7 +1545,7 @@ export class ApplyEngine {
       .get(projectId);
     if (state.current.refs.length === 0 && !lastRow) return false;
     const status = this.getStatus(projectId);
-    return status.state !== 'applied';
+    return status.pendingChanges;
   }
 }
 

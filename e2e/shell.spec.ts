@@ -45,7 +45,7 @@ test('project and profile tabs are URL-reflected and project switcher navigates'
   await page.getByLabel('Project switcher').selectOption(P2);
   await expect(page).toHaveURL(new RegExp(`/projects/${P2}/current$`));
   await expect(page.getByRole('heading', { name: 'beta' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Current' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('button', { name: 'Current', exact: true })).toHaveAttribute('aria-current', 'page');
 });
 
 test('connection dialog traps focus, closes with Escape, and passes accessibility check', async ({ page }) => {

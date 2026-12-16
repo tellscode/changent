@@ -4,9 +4,9 @@
 | --- | --- |
 | Plan | [`SPEC.md`](./SPEC.md) / [`features.json`](./features.json) / [`PROMPT.md`](./PROMPT.md) |
 | Last updated | 2026-12-16 |
-| Overall | **23 / 35 features done** |
+| Overall | **24 / 35 features done** |
 | Current focus | None |
-| Next eligible feature | **F-043 — Build the Current workspace, active/inactive sections, and apply bar** |
+| Next eligible feature | **F-044 — Build saved-profile tabs and apply-to-project flow** |
 
 `features.json` is the authoritative state for each feature. This file records the current focus, evidence, verification history, decisions, blockers, and counts. Counts here must always match the JSON.
 
@@ -20,13 +20,14 @@
 | 3 | Credentials | 2 | 2 |
 | 4 | Compilation, apply, and rollback | 6 | 6 |
 | 5 | Imports | 1 | 1 |
-| 6 | User interface | 3 | 8 |
+| 6 | User interface | 4 | 8 |
 | 7 | Verification and operator delivery | 0 | 2 |
 | 8 | Promotional website, open-source release, and final closure | 0 | 5 |
-| **Total** | | **23** | **35** |
+| **Total** | | **24** | **35** |
 
 ## Completed
 
+- **F-043 — Current workspace, Active/Inactive sections, and apply bar.** Replaced the project tab shell with the Current workspace: four category sections with Active/Inactive groups, counts, per-section filters, accessible persisted toggle buttons, item cards with unattached/reference/provenance/pinned/outdated/conflict/missing-secret badges, Update to latest for pinned refs, headless/matched-profile indicators, Save Current as profile dialog, and new profile tabs. Added persistent bottom apply bar with truthful applying/applied/pending/blocked/drift/unavailable/recovery states, disabled Apply with visible reason, persisted Auto-apply switch (optimistic immediate feedback; enabling with pending work waits for attempted apply and reports result), explicit Apply with idempotency key and OpenCode reload guidance (never claiming a session switched), blocker notices naming conflicting keys/blocks and missing credential links to Secrets, and a drift-resolution dialog entry point. Server current mutation routes now wait for auto-apply completion when enabled. Browser tests cover toggles/apply/auto-apply/save profile/headless, pins/update/filter/network failure recovery/reload persistence, conflicts/missing-secret links/Apply disable reasons, and accessibility.
 - **F-042 — Skill upload, GitHub import, and skill file-management UI.** Added Library upload/import dialogs and skill bundle viewer/editor: ZIP/folder selection with bounded progress and actionable validation errors, multipart submission; GitHub preview showing resolved commit/ref/repository plus candidates, metadata/files, explicit ambiguous candidate selection requiring subpath, new/update-existing target with expected token; skill bundle dialog showing provenance/metadata, file tree, safe sanitized text preview and UTF-8 editing/add/remove as new immutable versions, binary opaque metadata and download-only handling, no execute action, and no raw HTML injection. Wrapped ZIP extraction errors as actionable validation failures. Extended deterministic E2E server with an injected fake GitHub transport fixture. Browser tests cover ZIP/folder upload, malicious archive rejection/no items, GitHub preview/commit/update/ambiguity/private errors with no real network, binary download/view, XSS-safe preview, and versioned file edits.
 - **F-041 — Library and item-authoring UI.** Replaced the Library shell with a full item browser: category filters/search, include-archived toggle, unattached/reference/provenance/version/key badges, referencing profile/project names, and create/edit/history/archive actions. Added authored config-block/context/agent editor dialog with immutable-slug display, live JSON syntax validation, reserved-key feedback, root-key/top-level entry preview, placeholder highlighting (sanitized segmented rendering, no raw HTML), Markdown/frontmatter editing with server-mapped field errors, discard-without-revision, stale-save conflict feedback, version history dialog, and archive confirmation explaining terminal archival with disabled/labeled referenced states. Added browser tests for create/edit/discard/validation/placeholder preview/stale saves/reserved agent names/archive blocking/history/keyboard dialog operation and accessibility.
 - **F-040 — Accessible application shell and typed client.** Replaced the placeholder SPA with a React shell and typed API client: strict shared-schema parsing and stable error mapping, CSRF bootstrap/retry handling, idempotency headers, all typed client methods for items/profiles/projects/secrets/apply/drift/restore/imports, URL-backed router/links, project switcher, top navigation (Projects, Library, Secrets, Access & Help), global vault/target/pending/blocked status strip, connection info dialog with focus trap/Escape/focus restoration, error boundary and safe loading/error states, accessible component primitives, light/dark design tokens, local fonts/assets only, and responsive layout foundations. Added deterministic local E2E server, Playwright config with axe checks, component shell tests, and browser shell tests covering navigation, deep links/refresh, project switcher, dialog focus/escape, error rendering, and accessibility.
@@ -63,6 +64,8 @@ _None._
 
 | Date | Feature | Command | Result |
 | --- | --- | --- | --- |
+| 2026-12-16 | F-043 | `npm run test:browser` (`e2e/current.spec.ts`, all e2e) | Pass (3 current workspace tests + 11 existing = 14; auto-apply, headless, pins, conflicts, missing-secret links, failure/reload recovery, axe) |
+| 2026-12-16 | F-043 | `npm run lint && npm run typecheck && npm run test && npm run build` | Pass |
 | 2026-12-16 | F-042 | `npm run test:browser` (`e2e/skills.spec.ts`, `e2e/library.spec.ts`, `e2e/shell.spec.ts`) | Pass (11 Playwright tests incl. ZIP/folder upload, malicious archive, GitHub fake-transport preview/commit/update/ambiguity/private, binary download, XSS safety, versioned edits) |
 | 2026-12-16 | F-042 | `npm run lint && npm run typecheck && npm run test && npm run build` | Pass |
 | 2026-12-16 | F-041 | `npm run test:browser` (`e2e/library.spec.ts`, `e2e/shell.spec.ts`) | Pass (8 Playwright tests incl. authoring flows, validation, discard/stale, archive/history, keyboard, axe) |

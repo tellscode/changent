@@ -15,21 +15,36 @@ export function registerProjectStateRoutes(app: FastifyInstance, services: AppSe
 
   app.post<{ Params: { projectId: string } }>('/api/projects/:projectId/current/toggle', async (request) => {
     const input = ToggleCurrentItemSchema.parse(request.body);
-    return services.projects.toggleItem(request.params.projectId, input);
+    const state = services.projects.toggleItem(request.params.projectId, input);
+    if (state.autoApply) {
+      await services.applyEngine.waitForProject(request.params.projectId);
+      return services.projects.getState(request.params.projectId);
+    }
+    return state;
   });
 
   app.post<{ Params: { projectId: string } }>('/api/projects/:projectId/current/pin', async (request) => {
     const input = PinCurrentItemSchema.parse(request.body);
-    return services.projects.setPin(request.params.projectId, input);
+    const state = services.projects.setPin(request.params.projectId, input);
+    if (state.autoApply) {
+      await services.applyEngine.waitForProject(request.params.projectId);
+      return services.projects.getState(request.params.projectId);
+    }
+    return state;
   });
 
   app.post<{ Params: { projectId: string } }>('/api/projects/:projectId/current/update-to-latest', async (request) => {
     const body = (request.body ?? {}) as { expectedToken?: string; itemId?: string };
     if (!body.expectedToken || !body.itemId) throw new ValidationError('expectedToken and itemId are required');
-    return services.projects.updateToLatest(request.params.projectId, {
+    const state = services.projects.updateToLatest(request.params.projectId, {
       expectedToken: body.expectedToken,
       itemId: body.itemId,
     });
+    if (state.autoApply) {
+      await services.applyEngine.waitForProject(request.params.projectId);
+      return services.projects.getState(request.params.projectId);
+    }
+    return state;
   });
 
   app.post<{ Params: { projectId: string } }>('/api/projects/:projectId/auto-apply', async (request) => {

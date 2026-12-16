@@ -693,7 +693,7 @@
       "id": "F-043",
       "phase": 6,
       "title": "Build the Current workspace, active/inactive sections, and apply bar",
-      "status": "todo",
+      "status": "done",
       "depends_on": [
         "F-040",
         "F-016",
