@@ -69,7 +69,6 @@ export class SecretResolver {
     const values = new Map<string, string | null>();
     let vaultUnavailable = false;
     for (const name of parsed.references) {
-      if (values.has(name)) continue;
       try {
         values.set(name, this.lookup.resolveValue(name, projectId));
       } catch (error) {
