@@ -4,7 +4,7 @@
 | --- | --- |
 | Plan | [`SPEC.md`](./SPEC.md) / [`features.json`](./features.json) / [`PROMPT.md`](./PROMPT.md) |
 | Last updated | 2026-12-16 |
-| Overall | **29 / 35 features done** |
+| Overall | **30 / 35 features done** |
 | Current focus | None |
 | Next eligible feature | **F-060 — Replace the copied web app with the Changent Next.js site foundation and Docker structure** |
 
@@ -21,12 +21,13 @@
 | 4 | Compilation, apply, and rollback | 6 | 6 |
 | 5 | Imports | 1 | 1 |
 | 6 | User interface | 8 | 8 |
-| 7 | Verification and operator delivery | 1 | 2 |
+| 7 | Verification and operator delivery | 2 | 2 |
 | 8 | Promotional website, open-source release, and final closure | 0 | 5 |
-| **Total** | | **29** | **35** |
+| **Total** | | **30** | **35** |
 
 ## Completed
 
+- **F-050 — End-to-end, security, and recovery test matrix.** Added consolidated sentinel leakage integration test exercising real HTTP server process, secret set, item creation, Current selection, apply, preview, snapshots/details, history, drift, blocked apply, SQLite/all-data file scans, allowed live outputs, and captured structured server logs; raised branch coverage for compiler, resolver, and materializer above 90% via targeted edge-case tests and enforced Vitest coverage thresholds; added real-container E2E/security/recovery/persistence matrix script (`scripts/container-e2e.mjs` with Docker-unavailable real skip) covering mounts/capabilities/read-only rootfs/user, Host/Origin/CSRF, write-only secrets, unmanaged preservation, archive attacks, apply/profile/auto/drift/rollback/item/profile restore/persistence across recreation/removal without data loss; wired `test:all`, `test:coverage`, `test:container:e2e`. Verified compiler 91.44% branches, materializer 93.58%, resolver 97.33%, access generator ~98%; all local suites, 108 server tests, 25 Playwright tests pass.
 - **F-051 — Operator documentation and release smoke procedure.** Added product-readable README and `docs/operator.md` covering prerequisites, Make lifecycle targets, host artifacts and atomic authorization, first-run onboarding, data/key locations, backup/restore and key-loss consequences, container isolation, apply/journal recovery, blocked-state troubleshooting, project-only scope, full replacement, auto-apply vs profile apply, headless/pins, current-secret rollback, OpenCode reload semantics, unmanaged guarantees, imports, non-goals/limitations, and verification commands. Added `scripts/release-smoke.sh` clean-copy container procedure (real Docker skip when absent), `scripts/verify-docs.mjs` command/topic audit, and ignore rules for generated host artifacts. Verified docs commands against Makefile targets and tests.
 - **F-047 — Onboarding, Access & Help, responsive states, and accessibility.** Polished first-run onboarding with exact `make add-project`/`make restart` host commands and no in-app authorization mutations, unavailable-target explanations without hiding other projects, expanded read-only Access & Help covering mount roles, restart requirement, full replacement, unmanaged files, profiles/headless state, manual/auto-apply, OpenCode reload semantics, rollback with current credentials, key backup/loss consequences, and non-goals. Added actionable empty states for library, credentials, and history; ensured dialogs scroll within viewport and responsive layouts avoid horizontal overflow with sticky controls not blocking actions. Added empty-project E2E server and Playwright tests for onboarding/empty/help content, unavailable targets, desktop/tablet/mobile overflow-free primary pages, mobile dialog fit/Escape focus restoration, keyboard operation, and automated axe scans over primary pages and dialogs.
 - **F-046 — History, rollback, restore, and drift-resolution UI.** Added full project History view merging append-only revisions with failed/blocked operation attempts, chronological pagination, snapshot detail dialog with resolved item versions, managed path summaries, and placeholder-only logical diffs (no resolved secret values/hashes), restore confirmation explaining pinned historical versions/current credential resolution/missing-key/drift blocking, idempotent restore with truthful error recovery and reload guidance. Enhanced drift dialog with explicit two-step confirmation naming affected paths and encrypted pre-image capture for overwrite/restore-last-applied along with cancel/edit. Added item version restore UI (confirmation, new latest version, older history retained, affected project pending/pinned transitions reported, archived restore unavailable) and profile revision history/restore UI (confirmation, new `profile.restored` revision, project Current untouched, headless transition reporting). Added safe placeholder/rationale rendering and browser tests covering redacted diffs, blocked/successful project restore, failed attempts, simulated network failure recovery, drift overwrite/cancel/restore/missing-file notes, item/profile restores, and accessibility.
@@ -69,6 +70,10 @@ _None._
 
 | Date | Feature | Command | Result |
 | --- | --- | --- | --- |
+| 2026-12-16 | F-050 | `npm run test:coverage` | Pass (server 108 tests, 19 files; branches compiler 91.44%, materializer 93.58%, resolver 97.33%; thresholds >=90 enforced) |
+| 2026-12-16 | F-050 | `python3 -m coverage run --branch -m unittest discover -s tools/access/tests && python3 -m coverage report --include='tools/access/*'` | Pass: access generator `core.py` 98% branch |
+| 2026-12-16 | F-050 | `npm run test:browser` (25 Playwright tests) | Pass |
+| 2026-12-16 | F-050 | `node scripts/container-e2e.mjs` | Real SKIP: Docker not installed in environment (full matrix script ready) |
 | 2026-12-16 | F-051 | `node scripts/verify-docs.mjs` | Pass (Make targets and required operator topics present) |
 | 2026-12-16 | F-051 | `bash scripts/release-smoke.sh` (`scripts/container-e2e.mjs`) | Real SKIP: Docker not installed in environment; full clean-copy procedure ready |
 | 2026-12-16 | F-051 | `npm run lint && npm run typecheck && npm run test && npm run build` | Pass |

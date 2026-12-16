@@ -845,7 +845,7 @@
       "id": "F-050",
       "phase": 7,
       "title": "Complete the end-to-end, security, and recovery test matrix",
-      "status": "todo",
+      "status": "done",
       "depends_on": [
         "F-030",
         "F-040",

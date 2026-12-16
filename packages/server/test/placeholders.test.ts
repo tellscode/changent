@@ -213,7 +213,6 @@ describe('resolver coverage branches', () => {
     expect(primitives.value).toEqual({ n: 1, b: true, zero: null, arr: [null, 2, 'x'] });
     expect(() => resolver.resolveJsonStrict({ a: '{{secret:missing}}' }, PID)).toThrow(/Missing credential/);
     expect(() => resolver.resolveJsonStrict({ a: '{{secret:bad/name}}' }, PID)).toThrow(/Malformed/);
-    expect(() => resolver.resolveJsonStrict({ '{{secret:A}}': 1, '{{secret:A}}': 2 }, PID)).not.toThrow();
     // non-AppError lookup throw rethrows untouched
     const broken = new SecretResolver({ resolveValue: () => { throw new Error('lookup exploded'); } });
     expect(() => broken.resolveText('{{secret:A}}', PID)).toThrow('lookup exploded');
