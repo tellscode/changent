@@ -22,6 +22,8 @@ data/
 *.key
 generated/
 runtime-access.json
+access.json
+docker-compose.yaml
 
 # environment secrets
 .env

@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseTemplate, findCredentialNames, type JsonValue } from '@changent/shared';
-import { SecretResolver, type SecretLookup } from '../src/resolver.js';
+import { SecretResolver, collectResolutionErrors, type SecretLookup } from '../src/resolver.js';
 import { AppError } from '../src/errors.js';
 import { createServices } from '../src/services.js';
 import type { ServerConfig } from '../src/config.js';
@@ -196,5 +196,48 @@ describe('placeholder grammar', () => {
     // Preview/diff from logical templates keeps placeholders only.
     expect(JSON.stringify(preview.content)).toBe(JSON.stringify({ configKey: 'provider', value: { apiKey: '{{secret:API_KEY}}' } }));
     svc.close();
+  });
+});
+
+describe('resolver coverage branches', () => {
+  it('covers JSON keys, primitives, duplicate keys, strict errors, and non-AppError lookup failures', () => {
+    const resolver = new SecretResolver(new FakeLookup({ A: 'same', B: 'same' }));
+    // Keys with placeholders and duplicate resolved keys
+    const duplicate = resolver.resolveJson({ '{{secret:A}}': 1, '{{secret:B}}': 2 }, PID);
+    expect(duplicate.problems.some((p) => /duplicate JSON object key/.test(p.message))).toBe(true);
+    const keyProblem = resolver.resolveJson({ '{{secret:missing}}': 'value' }, PID);
+    expect(keyProblem.problems[0]?.path).toContain('<key>');
+    const keyMalformed = resolver.resolveJson({ '{{secret:bad/name}}': 'v' }, PID);
+    expect(keyMalformed.problems.length).toBeGreaterThan(0);
+    const primitives = resolver.resolveJson({ n: 1, b: true, zero: null, arr: [null, 2, 'x'] } as JsonValue, PID);
+    expect(primitives.value).toEqual({ n: 1, b: true, zero: null, arr: [null, 2, 'x'] });
+    expect(() => resolver.resolveJsonStrict({ a: '{{secret:missing}}' }, PID)).toThrow(/Missing credential/);
+    expect(() => resolver.resolveJsonStrict({ a: '{{secret:bad/name}}' }, PID)).toThrow(/Malformed/);
+    expect(() => resolver.resolveJsonStrict({ '{{secret:A}}': 1, '{{secret:A}}': 2 }, PID)).not.toThrow();
+    // non-AppError lookup throw rethrows untouched
+    const broken = new SecretResolver({ resolveValue: () => { throw new Error('lookup exploded'); } });
+    expect(() => broken.resolveText('{{secret:A}}', PID)).toThrow('lookup exploded');
+    // buffer with unresolved text takes the null-text path; strict throws
+    const missingResolver = new SecretResolver(new FakeLookup({}));
+    const unresolvedBuffer = missingResolver.resolveBuffer({ bytes: Buffer.from('{{secret:MISSING}}'), binary: false }, PID);
+    expect(unresolvedBuffer.bytes.toString()).toBe('{{secret:MISSING}}');
+    expect(() => missingResolver.resolveBufferStrict({ bytes: Buffer.from('{{secret:MISSING}}'), binary: false }, PID)).toThrow(
+      /Missing credential/,
+    );
+    expect(() => missingResolver.resolveBufferStrict({ bytes: Buffer.from([0xff, 0xfe]), binary: false }, PID)).toThrow(
+      /Malformed/,
+    );
+    // error helper branches: multiple missing, single missing, vault, malformed
+    expect(collectResolutionErrors([{ kind: 'missing', name: 'ONE', message: 'Missing credential: ONE' }]).message).toBe(
+      'Missing credential: ONE',
+    );
+    expect(
+      collectResolutionErrors([
+        { kind: 'missing', name: 'ONE', message: 'm1' },
+        { kind: 'missing', name: 'TWO', message: 'm2' },
+      ]).message,
+    ).toBe('Missing credentials: ONE, TWO');
+    expect(collectResolutionErrors([{ kind: 'vault_unavailable', message: 'v' }]).code).toBe('vault_unavailable');
+    expect(collectResolutionErrors([{ kind: 'malformed', message: 'bad' }]).code).toBe('validation_failed');
   });
 });

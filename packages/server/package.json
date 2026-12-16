@@ -10,7 +10,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "dev": "tsx watch src/index.ts",
     "start": "node dist/index.js",
-    "test": "npm run build && vitest run"
+    "test": "npm run build && vitest run --config vitest.config.ts",
+    "test:coverage": "npm run build && vitest run --config vitest.config.ts --coverage"
   },
   "dependencies": {
     "@changent/shared": "1.0.0",
@@ -27,6 +28,7 @@
     "@types/node": "^22.10.2",
     "@types/yauzl": "^2.10.3",
     "@types/yazl": "^3.3.1",
+    "@vitest/coverage-v8": "^2.1.9",
     "tsx": "^4.19.2",
     "vitest": "^2.1.8",
     "yazl": "^3.3.1"

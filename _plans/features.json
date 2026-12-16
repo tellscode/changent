@@ -884,7 +884,7 @@
       "id": "F-051",
       "phase": 7,
       "title": "Write operator documentation and run the release smoke test",
-      "status": "todo",
+      "status": "done",
       "depends_on": [
         "F-003",
         "F-004",

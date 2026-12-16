@@ -7,6 +7,7 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  renameSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -581,3 +582,428 @@ function compileAndApplyExpected(fx: Fixture): ReturnType<typeof treeSnapshot> {
   }
   return snapshot;
 }
+
+describe('materializer preflight and recovery edge coverage', () => {
+  it('validates preflight collisions, symlinks, takeover, and manifest project mismatch', async () => {
+    const fx = setup();
+    const ctx = fx.svc.library.createItem({ category: 'context', slug: 'ctx', displayName: 'Ctx', body: 'body' });
+    const cfg = fx.svc.library.createItem({ category: 'config', slug: 'cfg', displayName: 'Cfg', configKey: 'model', value: 'x' });
+    setCurrent(fx.svc, [ctx.id, cfg.id]);
+    const manifest = fx.svc.compiler.compileProject(PID);
+    await expect(fx.svc.materializer.apply(PID, { ...manifest, projectId: 'other' })).rejects.toMatchObject({
+      code: 'validation_failed',
+    });
+    // Preflight succeeds normally
+    expect(fx.svc.materializer.preflightManifest(PID, manifest)).toEqual({ takeoverRequired: false });
+    // Desired file path is an existing symlink
+    mkdirSync(join(fx.targetRoot, 'context'), { recursive: true });
+    symlinkSync('/tmp', join(fx.targetRoot, 'context', 'ctx.md'));
+    expect(() => fx.svc.materializer.preflightManifest(PID, manifest)).toThrow(/Symbolic link/);
+    await expect(compileAndApply(fx)).rejects.toMatchObject({ code: 'target_unavailable' });
+    rmSync(join(fx.targetRoot, 'context', 'ctx.md'));
+    // Desired directory path is a symlink
+    rmSync(join(fx.targetRoot, 'context'), { recursive: true, force: true });
+    symlinkSync('/tmp', join(fx.targetRoot, 'context'));
+    expect(() => fx.svc.materializer.preflightManifest(PID, manifest)).toThrow(/Symbolic link/);
+    await expect(compileAndApply(fx)).rejects.toMatchObject({ code: 'target_unavailable' });
+    rmSync(join(fx.targetRoot, 'context'));
+    // Unmanaged collision on desired file and desired dir-as-file
+    writeFileSync(join(fx.targetRoot, 'opencode.json'), '{"manual":true}');
+    expect(() => fx.svc.materializer.preflightManifest(PID, manifest)).toThrow(/Unmanaged path blocks apply: opencode.json/);
+    await expect(fx.svc.materializer.apply(PID, manifest)).rejects.toMatchObject({
+      code: 'unmanaged_collision',
+      details: { requiresTakeover: true },
+    });
+    expect(fx.svc.materializer.preflightManifest(PID, manifest, { takeoverConfig: true })).toEqual({ takeoverRequired: true });
+    expect(fx.svc.materializer.activeJournal(PID)).toBeNull();
+    // Desired directory existing as unmanaged file
+    const skillDirManifest: CompiledManifest = {
+      projectId: PID,
+      files: [],
+      directories: [{ path: 'skills/demo', mode: 0o755, secretBearing: false }],
+      resolvedItemVersions: [],
+      configWillWrite: false,
+      configManagedNext: false,
+    };
+    mkdirSync(join(fx.targetRoot, 'skills'), { recursive: true });
+    writeFileSync(join(fx.targetRoot, 'skills', 'demo'), 'file blocks dir');
+    expect(() => fx.svc.materializer.preflightManifest(PID, skillDirManifest)).toThrow(/Unmanaged path blocks apply: skills\/demo/);
+    await expect(fx.svc.materializer.apply(PID, skillDirManifest)).rejects.toMatchObject({ code: 'unmanaged_collision' });
+    rmSync(join(fx.targetRoot, 'skills'), { recursive: true, force: true });
+    // Managed directory containing unmanaged entries cannot be replaced by a file
+    rmSync(join(fx.targetRoot, 'opencode.json'));
+    setCurrent(fx.svc, [ctx.id]);
+    await compileAndApply(fx);
+    writeFileSync(join(fx.targetRoot, 'context', 'manual.txt'), 'manual');
+    const fileReplacingDir: CompiledManifest = {
+      projectId: PID,
+      files: [{ path: 'context', data: Buffer.from('x'), contentHash: sha256Hex('x'), logicalHash: sha256Hex('x'), binary: false, mode: 0o644, secretBearing: false }],
+      directories: [],
+      resolvedItemVersions: [],
+      configWillWrite: false,
+      configManagedNext: true,
+    };
+    // Note: managed dir contains unmanaged manual.txt, but context dir itself is managed.
+    // A managed directory path may only be replaced by a file when every nested entry is managed.
+    // First remove manual to allow, then add manual to force collision.
+    expect(() => fx.svc.materializer.preflightManifest(PID, fileReplacingDir)).toThrow(/Managed directory contains unmanaged entries/);
+    await expect(fx.svc.materializer.apply(PID, fileReplacingDir)).rejects.toMatchObject({ code: 'unmanaged_collision' });
+    rmSync(join(fx.targetRoot, 'context', 'manual.txt'));
+    const appliedReplace = await fx.svc.materializer.apply(PID, fileReplacingDir);
+    expect(appliedReplace.filesWritten).toBe(1);
+    expect(statSync(join(fx.targetRoot, 'context')).isFile()).toBe(true);
+    // Stale managed path is a symlink
+    const fx2 = setup();
+    const ctx2 = fx2.svc.library.createItem({ category: 'context', slug: 'ctx', displayName: 'Ctx', body: 'body' });
+    setCurrent(fx2.svc, [ctx2.id]);
+    await compileAndApply(fx2);
+    const emptyManifest: CompiledManifest = {
+      projectId: PID,
+      files: [],
+      directories: [],
+      resolvedItemVersions: [],
+      configWillWrite: false,
+      configManagedNext: true,
+    };
+    rmSync(join(fx2.targetRoot, 'context', 'ctx.md'));
+    symlinkSync('/tmp', join(fx2.targetRoot, 'context', 'ctx.md'));
+    expect(() => fx2.svc.materializer.preflightManifest(PID, emptyManifest)).toThrow(/Symbolic link/);
+    await expect(fx2.svc.materializer.apply(PID, emptyManifest)).rejects.toMatchObject({ code: 'target_unavailable' });
+    // Desired directory is an existing managed file, and desired dir parent is an unmanaged dir -> manageable conversion
+    const fx3 = setup();
+    const fileManifest: CompiledManifest = {
+      projectId: PID,
+      files: [{ path: 'opencode.json', data: Buffer.from('{}'), contentHash: sha256Hex('{}'), logicalHash: sha256Hex('{}'), binary: false, mode: 0o644, secretBearing: false }],
+      directories: [],
+      resolvedItemVersions: [],
+      configWillWrite: true,
+      configManagedNext: true,
+    };
+    await fx3.svc.materializer.apply(PID, fileManifest);
+    const dirManifest: CompiledManifest = {
+      ...fileManifest,
+      files: [],
+      directories: [{ path: 'opencode.json', mode: 0o755, secretBearing: false }],
+      configWillWrite: false,
+    };
+    const converted = await fx3.svc.materializer.apply(PID, dirManifest);
+    expect(converted.filesWritten).toBe(0);
+    expect(statSync(join(fx3.targetRoot, 'opencode.json')).isDirectory()).toBe(true);
+    expect(fx3.svc.materializer.preflightManifest(PID, { ...dirManifest, directories: [] })).toEqual({ takeoverRequired: false });
+    fx.svc.close();
+    fx2.svc.close();
+    fx3.svc.close();
+  });
+
+  it('covers recovery-required and unfinished journal preflight paths and target-unavailable recovery', async () => {
+    const fx = setup();
+    const ctx = fx.svc.library.createItem({ category: 'context', slug: 'ctx', displayName: 'Ctx', body: 'v1' });
+    setCurrent(fx.svc, [ctx.id]);
+    const manifest = fx.svc.compiler.compileProject(PID);
+    // Unfinished uncommitted journal blocks preflight but apply recovers first
+    await expect(
+      compileAndApply(fx, {
+        injector: (stage) => {
+          if (stage === 'beforeCommitPoint') throw new SimulatedCrash(stage);
+        },
+      }),
+    ).rejects.toBeInstanceOf(SimulatedCrash);
+    expect(fx.svc.materializer.activeJournal(PID)).not.toBeNull();
+    expect(() => fx.svc.materializer.preflightManifest(PID, manifest)).toThrow(/unfinished apply journal/i);
+    const applied = await fx.svc.materializer.apply(PID, manifest);
+    expect(applied.filesWritten).toBeGreaterThan(0);
+    expect(fx.svc.materializer.activeJournal(PID)).toBeNull();
+    // Recovery-required journal without error_text, apply/preflight/recovery paths
+    const now = new Date().toISOString();
+    fx.svc.database.db
+      .prepare(
+        `INSERT INTO apply_journals
+          (project_id, journal_id, idempotency_key, desired_manifest_json, next_managed_json, stale_managed_json,
+           staging_dir, backup_dir, takeover_config, baseline_preimage_id, committed_at, status, error_text, created_at, updated_at)
+         VALUES (?, 'j2', NULL, '{}', '[]', '[]', '.changent-staging-x', '.changent-backup-x', 0, NULL, ?, 'recovery_required', NULL, ?, ?)`,
+      )
+      .run(PID, now, now, now);
+    expect(fx.svc.materializer.recoveryRequired(PID)).toEqual({ required: true, diagnosis: 'Unrecoverable apply journal' });
+    expect(() => fx.svc.materializer.preflightManifest(PID, manifest)).toThrow(/recovery/i);
+    await expect(fx.svc.materializer.apply(PID, manifest)).rejects.toMatchObject({ code: 'recovery_required' });
+    const rec = await fx.svc.materializer.recoverProject(PID);
+    expect(rec).toMatchObject({ recovered: false, required: true });
+    // remove recovery_required row
+    fx.svc.database.db.prepare('DELETE FROM apply_journals WHERE project_id = ?').run(PID);
+    // Target unavailable during recovery marks required with target diagnosis
+    const fx2 = setup();
+    const ctx2 = fx2.svc.library.createItem({ category: 'context', slug: 'ctx2', displayName: 'Ctx2', body: 'v1' });
+    setCurrent(fx2.svc, [ctx2.id]);
+    await expect(
+      compileAndApply(fx2, {
+        injector: (stage) => {
+          if (stage === 'afterCommitPoint') throw new SimulatedCrash(stage);
+        },
+      }),
+    ).rejects.toBeInstanceOf(SimulatedCrash);
+    const movedTarget = join(fx2.targetsRoot, PID, '.opencode-away');
+    renameSync(fx2.targetRoot, movedTarget);
+    const unavailable = await new Materializer(fx2.svc.database, fx2.svc.resolver, fx2.svc.preImages).recoverProject(PID);
+    expect(unavailable).toMatchObject({ recovered: false, required: true, diagnosis: 'Target is unavailable during recovery' });
+    expect(await new Materializer(fx2.svc.database, fx2.svc.resolver, fx2.svc.preImages).cleanupStaleStaging(PID)).toEqual([]);
+    renameSync(movedTarget, fx2.targetRoot);
+    // recoverAll skips projects not in manifest and collects available results
+    const recoveredAll = await fx2.svc.materializer.recoverAll();
+    expect(recoveredAll.some((r) => r.projectId === PID)).toBe(true);
+    // Verification failures during roll-forward mark recovery required
+    const fx3 = setup();
+    const ctx3 = fx3.svc.library.createItem({ category: 'context', slug: 'ctx3', displayName: 'Ctx3', body: 'v1' });
+    setCurrent(fx3.svc, [ctx3.id]);
+    await compileAndApply(fx3);
+    fx3.svc.library.updateItem(ctx3.id, { expectedToken: fx3.svc.library.getItem(ctx3.id).token, body: 'v2' });
+    await expect(
+      compileAndApply(fx3, {
+        injector: (stage) => {
+          if (stage === 'afterStageRename') throw new SimulatedCrash(stage);
+        },
+      }),
+    ).rejects.toBeInstanceOf(SimulatedCrash);
+    writeFileSync(join(fx3.targetRoot, 'context', 'ctx3.md'), 'tampered live hash');
+    const failure = await new Materializer(fx3.svc.database, fx3.svc.resolver, fx3.svc.preImages).recoverProject(PID);
+    expect(failure).toMatchObject({ recovered: false, required: true });
+    expect(failure.diagnosis).not.toContain('tampered');
+    fx.svc.close();
+    fx2.svc.close();
+    fx3.svc.close();
+  });
+});
+
+describe('materializer defensive verification and roll-forward coverage', () => {
+  it('covers unsafe manifest paths, generic precommit failures, backup replacement, and verification failures', async () => {
+    const fx = setup();
+    const badManifest: CompiledManifest = {
+      projectId: PID,
+      files: [{ path: '../escape', data: Buffer.from('x'), contentHash: sha256Hex('x'), logicalHash: sha256Hex('x'), binary: false, mode: 0o644, secretBearing: false }],
+      directories: [],
+      resolvedItemVersions: [],
+      configWillWrite: false,
+      configManagedNext: false,
+    };
+    await expect(fx.svc.materializer.apply(PID, badManifest)).rejects.toMatchObject({ code: 'validation_failed' });
+    const ctx = fx.svc.library.createItem({ category: 'context', slug: 'c', displayName: 'C', body: 'v1' });
+    setCurrent(fx.svc, [ctx.id]);
+    // Generic (non-SimulatedCrash) precommit failure discards journal and staging
+    await expect(
+      compileAndApply(fx, {
+        injector: (stage) => {
+          if (stage === 'beforeCommitPoint') throw new Error('disk full simulation');
+        },
+      }),
+    ).rejects.toThrow(/disk full/);
+    expect(fx.svc.materializer.activeJournal(PID)).toBeNull();
+    expect(readdirSync(fx.targetRoot).filter((n) => n.startsWith('.changent-'))).toEqual([]);
+    await compileAndApply(fx);
+    // Backup already exists branch: crash after backup move, recreate live file, recover
+    fx.svc.library.updateItem(ctx.id, { expectedToken: fx.svc.library.getItem(ctx.id).token, body: 'v2' });
+    await expect(
+      compileAndApply(fx, {
+        injector: (stage) => {
+          if (stage === 'afterBackupMove') throw new SimulatedCrash(stage);
+        },
+      }),
+    ).rejects.toBeInstanceOf(SimulatedCrash);
+    writeFileSync(join(fx.targetRoot, 'context', 'c.md'), 'recreated live');
+    const recovered = await new Materializer(fx.svc.database, fx.svc.resolver, fx.svc.preImages).recoverProject(PID);
+    expect(recovered).toMatchObject({ recovered: true, action: 'rolled_forward' });
+    expect(readFileSync(join(fx.targetRoot, 'context', 'c.md'), 'utf8')).toBe('v2');
+    // Verification failures by mutating live tree during afterConverge
+    const mutateCases: Array<{ name: string; mutate: (target: string) => void; manifestPatch?: Partial<CompiledManifest> }> = [
+      {
+        name: 'missing file',
+        mutate: (target) => rmSync(join(target, 'context', 'ctx.md')),
+      },
+      {
+        name: 'mode mismatch',
+        mutate: (target) => chmodSync(join(target, 'context', 'ctx.md'), 0o640),
+      },
+      {
+        name: 'missing directory',
+        mutate: (target) => {
+          rmSync(join(target, 'context'), { recursive: true, force: true });
+        },
+      },
+      {
+        name: 'directory symlink',
+        mutate: (target) => {
+          rmSync(join(target, 'context'), { recursive: true, force: true });
+          symlinkSync('/tmp', join(target, 'context'));
+        },
+      },
+      {
+        name: 'directory mode mismatch',
+        mutate: (target) => chmodSync(join(target, 'context'), 0o700),
+      },
+    ];
+    for (const testCase of mutateCases) {
+      const local = setup();
+      const item = local.svc.library.createItem({ category: 'context', slug: 'ctx', displayName: 'Ctx', body: 'body' });
+      setCurrent(local.svc, [item.id]);
+      await compileAndApply(local);
+      expect(() =>
+        local.svc.materializer.apply(PID, {
+          ...local.svc.compiler.compileProject(PID),
+          ...(testCase.manifestPatch ?? {}),
+        }, {
+          takeoverConfig: false,
+          idempotencyKey: testCase.name,
+        }),
+      ).not.toThrow();
+      // injector mutates during commit; use a fresh materializer with injector that mutates once
+      local.svc.library.updateItem(item.id, { expectedToken: local.svc.library.getItem(item.id).token, body: testCase.name });
+      let mutated = false;
+      const injecting = new Materializer(local.svc.database, local.svc.resolver, local.svc.preImages, {
+        faultInjector: (stage) => {
+          if (stage === 'afterConverge' && !mutated) {
+            mutated = true;
+            testCase.mutate(local.targetRoot);
+          }
+        },
+      });
+      await expect(injecting.apply(PID, local.svc.compiler.compileProject(PID), { idempotencyKey: testCase.name })).rejects.toThrow(
+        /Verification failed/,
+      );
+      local.svc.close();
+    }
+    // Unsafe write mode check
+    const modeFx = setup();
+    const unsafeManifest: CompiledManifest = {
+      projectId: PID,
+      files: [
+        {
+          path: 'opencode.json',
+          data: Buffer.from('{}'),
+          contentHash: sha256Hex('{}'),
+          logicalHash: sha256Hex('{}'),
+          binary: false,
+          mode: 0o664,
+          secretBearing: false,
+        },
+      ],
+      directories: [],
+      resolvedItemVersions: [],
+      configWillWrite: true,
+      configManagedNext: true,
+    };
+    let modeError: unknown;
+    try {
+      await modeFx.svc.materializer.apply(PID, unsafeManifest);
+    } catch (error) {
+      modeError = error;
+    }
+    expect(String(modeError)).toContain('Verification failed');
+    modeFx.svc.close();
+    // Stale file verification branch: crash afterConverge? Instead create stale file during afterConverge
+    const staleFx = setup();
+    const item = staleFx.svc.library.createItem({ category: 'context', slug: 'stale', displayName: 'Stale', body: 'x' });
+    setCurrent(staleFx.svc, [item.id]);
+    await compileAndApply(staleFx);
+    const emptyManifest: CompiledManifest = {
+      projectId: PID,
+      files: [],
+      directories: [],
+      resolvedItemVersions: [],
+      configWillWrite: false,
+      configManagedNext: true,
+    };
+    let staleMutation = false;
+    const staleInjector = new Materializer(staleFx.svc.database, staleFx.svc.resolver, staleFx.svc.preImages, {
+      faultInjector: (stage) => {
+        if (stage === 'afterConverge' && !staleMutation) {
+          staleMutation = true;
+          mkdirSync(join(staleFx.targetRoot, 'context'), { recursive: true });
+          writeFileSync(join(staleFx.targetRoot, 'context', 'stale.md'), 'recreated stale');
+        }
+      },
+    });
+    await expect(staleInjector.apply(PID, emptyManifest, { idempotencyKey: 'stale-verify' })).rejects.toThrow(
+      'Verification failed: stale managed file still present',
+    );
+    staleFx.svc.close();
+    // Active staging preserved by cleanupStaleStaging and active.has branch
+    const activeFx = setup();
+    const actx = activeFx.svc.library.createItem({ category: 'context', slug: 'act', displayName: 'Act', body: 'x' });
+    setCurrent(activeFx.svc, [actx.id]);
+    await expect(
+      compileAndApply(activeFx, {
+        injector: (stage) => {
+          if (stage === 'afterStageFile') throw new SimulatedCrash(stage);
+        },
+      }),
+    ).rejects.toBeInstanceOf(SimulatedCrash);
+    const journal = activeFx.svc.materializer.activeJournal(PID)!;
+    expect(activeFx.svc.materializer.cleanupStaleStaging(PID)).toEqual([]);
+    expect(existsSync(join(activeFx.targetRoot, journal.staging_dir))).toBe(true);
+    activeFx.svc.materializer.cleanupStaleStaging(PID);
+    activeFx.svc.database.db
+      .prepare(
+        `INSERT INTO apply_journals
+          (project_id, journal_id, idempotency_key, desired_manifest_json, next_managed_json, stale_managed_json,
+           staging_dir, backup_dir, takeover_config, baseline_preimage_id, committed_at, status, error_text, created_at, updated_at)
+         VALUES ('99999999-9999-4999-8999-999999999999', 'unknown', NULL, '{}', '[]', '[]', '.changent-staging-u', '.changent-backup-u', 0, NULL, NULL, 'active', NULL, ?, ?)`,
+      )
+      .run(new Date().toISOString(), new Date().toISOString());
+    const all = await activeFx.svc.materializer.recoverAll();
+    expect(all.some((r) => r.projectId === PID)).toBe(true);
+    activeFx.svc.close();
+    fx.svc.close();
+  });
+
+  it('covers roll-forward symlink recovery failures and target-unavailable diagnosis', async () => {
+    // Dir symlink during rollForward: crash afterCommitPoint then replace managed dir with symlink before recovery
+    const fx = setup();
+    const skillFiles = [
+      { path: 'SKILL.md', hash: '', size: 1, mode: 0o644, executable: false, binary: false, data: Buffer.from('---\nname: s\ndescription: d\n---\n') },
+    ].map((f) => ({ ...f, hash: fx.svc.blobs.put(f.data).hash, size: f.data.length }));
+    const skill = fx.svc.library.createPreparedItem({
+      category: 'skill',
+      slug: 's',
+      displayName: 'S',
+      contentHash: sha256Hex(JSON.stringify({ metadata: { name: 's', description: 'd' }, files: skillFiles })),
+      metadata: {
+        category: 'skill',
+        displayName: 'S',
+        provenance: { source: 'authored', importedAt: new Date().toISOString() },
+        skillMeta: { name: 's', description: 'd' },
+        skillFiles,
+      },
+      provenance: { source: 'authored', importedAt: new Date().toISOString() },
+    });
+    setCurrent(fx.svc, [skill.id]);
+    await expect(
+      compileAndApply(fx, {
+        injector: (stage) => {
+          if (stage === 'afterCommitPoint') throw new SimulatedCrash(stage);
+        },
+      }),
+    ).rejects.toBeInstanceOf(SimulatedCrash);
+    // Replace staging dir? No; create desired directory as symlink before recovery
+    symlinkSync('/tmp', join(fx.targetRoot, 'skills'));
+    const rec = await new Materializer(fx.svc.database, fx.svc.resolver, fx.svc.preImages).recoverProject(PID);
+    expect(rec).toMatchObject({ recovered: false, required: true, diagnosis: 'Target is unavailable during recovery' });
+    fx.svc.close();
+    // Stage missing live file missing branch and live hash mismatch branch covered in earlier tests; file symlink branch:
+    const fx2 = setup();
+    const ctx = fx2.svc.library.createItem({ category: 'context', slug: 'c', displayName: 'C', body: 'v1' });
+    setCurrent(fx2.svc, [ctx.id]);
+    await compileAndApply(fx2);
+    fx2.svc.library.updateItem(ctx.id, { expectedToken: fx2.svc.library.getItem(ctx.id).token, body: 'v2' });
+    await expect(
+      compileAndApply(fx2, {
+        injector: (stage) => {
+          if (stage === 'afterCommitPoint') throw new SimulatedCrash(stage);
+        },
+      }),
+    ).rejects.toBeInstanceOf(SimulatedCrash);
+    // Make staged dir missing (file branch liveSt symlink?) Replace live file with symlink -> rollForward hits live symlink check
+    rmSync(join(fx2.targetRoot, 'context', 'c.md'));
+    symlinkSync('/tmp', join(fx2.targetRoot, 'context', 'c.md'));
+    const rec2 = await new Materializer(fx2.svc.database, fx2.svc.resolver, fx2.svc.preImages).recoverProject(PID);
+    expect(rec2).toMatchObject({ recovered: false, required: true, diagnosis: 'Target is unavailable during recovery' });
+    fx2.svc.close();
+  });
+});

@@ -136,7 +136,7 @@ function lstatOrNull(path: string): Stats | null {
   try {
     return lstatSync(path);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT' || (error as NodeJS.ErrnoException).code === 'ENOTDIR') return null;
     throw error;
   }
 }
@@ -340,7 +340,6 @@ export class Materializer {
       this.assertNoSymlinkInChain(targetRoot, file.path);
       const st = lstatOrNull(liveAbs);
       if (!st) continue;
-      if (st.isSymbolicLink()) throw new TargetUnavailableError('Symbolic link is refused at managed path', { path: file.path });
       if (managedExisting.has(file.path)) {
         if (st.isDirectory() && !this.allTreePathsManaged(liveAbs, targetRoot, managedPathSet)) {
           throw new AppError('unmanaged_collision', `Managed directory contains unmanaged entries: ${file.path}`, 409, { path: file.path });
@@ -361,7 +360,6 @@ export class Materializer {
       this.assertNoSymlinkInChain(targetRoot, dir.path);
       const st = lstatOrNull(liveAbs);
       if (!st) continue;
-      if (st.isSymbolicLink()) throw new TargetUnavailableError('Symbolic link is refused at managed path', { path: dir.path });
       if (!st.isDirectory() && !managedExisting.has(dir.path)) {
         throw new AppError('unmanaged_collision', `Unmanaged path blocks apply: ${dir.path}`, 409, { path: dir.path });
       }
@@ -369,8 +367,6 @@ export class Materializer {
     for (const entry of managedExisting.values()) {
       if (desiredPaths.has(entry.path)) continue;
       this.assertNoSymlinkInChain(targetRoot, entry.path);
-      const st = lstatOrNull(safeJoin(targetRoot, entry.path));
-      if (st?.isSymbolicLink()) throw new TargetUnavailableError('Symbolic link is refused at managed path', { path: entry.path });
     }
     return { takeoverRequired };
   }
@@ -409,9 +405,6 @@ export class Materializer {
       this.assertNoSymlinkInChain(targetRoot, file.path);
       const st = lstatOrNull(liveAbs);
       if (!st) continue;
-      if (st.isSymbolicLink()) {
-        throw new TargetUnavailableError('Symbolic link is refused at managed path', { path: file.path });
-      }
       const managed = managedExisting.get(file.path);
       if (managed) {
         if (st.isDirectory()) {
@@ -439,9 +432,6 @@ export class Materializer {
       this.assertNoSymlinkInChain(targetRoot, dir.path);
       const st = lstatOrNull(liveAbs);
       if (!st) continue;
-      if (st.isSymbolicLink()) {
-        throw new TargetUnavailableError('Symbolic link is refused at managed path', { path: dir.path });
-      }
       if (st.isDirectory()) continue;
       if (!managedExisting.has(dir.path)) {
         throw new AppError('unmanaged_collision', `Unmanaged path blocks apply: ${dir.path}`, 409, { path: dir.path });
@@ -450,11 +440,6 @@ export class Materializer {
     for (const entry of managedExisting.values()) {
       if (desiredPaths.has(entry.path)) continue;
       this.assertNoSymlinkInChain(targetRoot, entry.path);
-      const liveAbs = safeJoin(targetRoot, entry.path);
-      const st = lstatOrNull(liveAbs);
-      if (st?.isSymbolicLink()) {
-        throw new TargetUnavailableError('Symbolic link is refused at managed path', { path: entry.path });
-      }
     }
 
     let baselinePreimageId: string | null = null;
@@ -486,7 +471,7 @@ export class Materializer {
         });
       }
     }
-    nextManaged.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+    nextManaged.sort((a, b) => a.path.localeCompare(b.path));
     const staleManaged = this.managedEntries(projectId).filter((entry) => !desiredPaths.has(entry.path));
 
     const journalId = randomUUID();
@@ -612,7 +597,7 @@ export class Materializer {
     const nextDirPaths = new Set(nextManaged.filter((e) => e.kind === 'dir').map((e) => e.path));
 
     // 1. Ensure desired directories exist with safe modes.
-    for (const dir of [...manifest.directories].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))) {
+    for (const dir of [...manifest.directories].sort((a, b) => a.path.localeCompare(b.path))) {
       const liveAbs = safeJoin(targetRoot, dir.path);
       let st = lstatOrNull(liveAbs);
       if (st?.isSymbolicLink()) {
@@ -687,7 +672,7 @@ export class Materializer {
       .sort((a, b) => {
         const depthDiff = b.path.split('/').length - a.path.split('/').length;
         if (depthDiff !== 0) return depthDiff;
-        return a.path < b.path ? -1 : a.path > b.path ? 1 : 0;
+        return a.path.localeCompare(b.path);
       });
     for (const entry of staleDirs) {
       const liveAbs = safeJoin(targetRoot, entry.path);

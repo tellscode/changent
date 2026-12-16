@@ -13,6 +13,7 @@ import {
   type CompileSkillFile,
 } from '../src/compiler.js';
 import { SecretResolver, type SecretLookup } from '../src/resolver.js';
+import { AppError } from '../src/errors.js';
 import type { ServerConfig } from '../src/config.js';
 import { createServices } from '../src/services.js';
 
@@ -417,5 +418,168 @@ describe('deterministic compiler', () => {
     expect((error as CompilationError).code).toBe('config_conflict');
     expect(JSON.stringify((error as CompilationError).details)).toContain('provider2');
     svc.close();
+  });
+});
+
+describe('compiler validation and preview coverage branches', () => {
+  it('collects duplicate refs, non-Error resolution failures, invalid items, and skill validation failures', () => {
+    const compiler = new Compiler();
+    const repo = new MemoryRepo(
+      new Map([
+        ['dup', [configVersion('dup', 'dup', 'k', 1)]],
+        ['badkey', [configVersion('badkey', 'badkey', 'instructions', 1)]],
+        ['badagent', [agentVersion('badagent', 'badagent', 'not frontmatter')]],
+        ['noskillmd', [{ ...skillVersion('noskillmd', 'noskillmd', [{ path: 'x.txt', data: 'x' }]) }]],
+        [
+          'binskill',
+          [
+            skillVersion('binskill', 'binskill', [
+              { path: 'SKILL.md', data: Buffer.from([0, 1, 2]), binary: true },
+            ]),
+          ],
+        ],
+        [
+          'badmeta',
+          [
+            skillVersion('badmeta', 'badmeta', [
+              { path: 'SKILL.md', data: '---\nname: x\n---\nno description', binary: false },
+            ]),
+          ],
+        ],
+        [
+          'badfm',
+          [
+            skillVersion('badfm', 'badfm', [
+              { path: 'SKILL.md', data: 'no frontmatter', binary: false },
+            ]),
+          ],
+        ],
+        [
+          'dup_files',
+          [
+            { ...skillVersion('dup_files', 'dup_files', []), files: [
+              { path: 'SKILL.md', hash: 'a', size: 1, mode: 0o644, executable: false, binary: false, data: Buffer.from('---\nname: x\ndescription: d\n---\n') },
+              { path: 'SKILL.md', hash: 'b', size: 1, mode: 0o644, executable: false, binary: false, data: Buffer.from('---\nname: x\ndescription: d\n---\n') },
+            ] },
+          ],
+        ],
+        [
+          'unsafe',
+          [
+            skillVersion('unsafe', 'unsafe', [
+              { path: 'SKILL.md', data: '---\nname: x\ndescription: d\n---\n' },
+              { path: '../escape.txt', data: 'x' },
+            ]),
+          ],
+        ],
+        [
+          'missingsecret',
+          [
+            skillVersion('missingsecret', 'missingsecret', [
+              { path: 'SKILL.md', data: '---\nname: x\ndescription: d\n---\nsecret {{secret:NOPE}}' },
+            ]),
+          ],
+        ],
+      ]),
+    );
+    let error: unknown;
+    try {
+      compiler.compile(
+        {
+          projectId: 'p',
+          refs: [
+            { itemId: 'dup' },
+            { itemId: 'dup' },
+            { itemId: 'badkey' },
+            { itemId: 'badagent' },
+            { itemId: 'noskillmd' },
+            { itemId: 'binskill' },
+            { itemId: 'badmeta' },
+            { itemId: 'badfm' },
+            { itemId: 'dup_files' },
+            { itemId: 'unsafe' },
+            { itemId: 'missingsecret' },
+            { itemId: 'notfound' },
+          ],
+          configPathManaged: false,
+        },
+        repo,
+        resolverWith(),
+      );
+    } catch (e) {
+      error = e;
+    }
+    expect(error).toBeInstanceOf(CompilationError);
+    const issues = (error as CompilationError).issues;
+    expect(issues.some((i) => /Duplicate item reference/.test(i.message))).toBe(true);
+    expect(issues.some((i) => /reserved/.test(i.message))).toBe(true);
+    expect(issues.some((i) => /frontmatter/.test(i.message))).toBe(true);
+    expect(issues.some((i) => /missing SKILL.md/.test(i.message))).toBe(true);
+    expect(issues.some((i) => /SKILL.md must be UTF-8/.test(i.message))).toBe(true);
+    expect(issues.some((i) => /requires name and description/.test(i.message))).toBe(true);
+    expect(issues.some((i) => /duplicate file paths/.test(i.message))).toBe(true);
+    expect(issues.some((i) => /unsafe/.test(i.message))).toBe(true);
+    expect(issues.some((i) => /Missing credential/.test(i.message))).toBe(true);
+    expect(issues.some((i) => /not found/.test(i.message))).toBe(true);
+
+    // repository throwing a non-Error value
+    const throwingRepo: CompileRepository = {
+      resolveItemVersion: () => {
+        throw 'plain string failure';
+      },
+      getManagedFiles: () => [],
+    };
+    let thrown: unknown;
+    try {
+      compiler.compile({ projectId: 'p', refs: [{ itemId: 'x' }], configPathManaged: false }, throwingRepo, resolverWith());
+    } catch (e) {
+      thrown = e;
+    }
+    expect((thrown as CompilationError).issues[0]?.message).toBe('Unable to resolve item version');
+  });
+
+  it('handles vault unavailable compilation and constructor fallback messages', () => {
+    const compiler = new Compiler();
+    const vaultUnavailable: SecretLookup = {
+      resolveValue: () => {
+        throw new AppError('vault_unavailable', 'vault down', 503);
+      },
+    };
+    const repo = new MemoryRepo(
+      new Map([
+        ['ctx', [contextVersion('ctx', 'ctx', 'secret {{secret:A}}')]],
+        ['cfg', [configVersion('cfg', 'cfg', 'k', { a: '{{secret:A}}' })]],
+      ]),
+    );
+    let error: unknown;
+    try {
+      compiler.compile({ projectId: 'p', refs: [{ itemId: 'ctx' }, { itemId: 'cfg' }], configPathManaged: false }, repo, new SecretResolver(vaultUnavailable));
+    } catch (e) {
+      error = e;
+    }
+    expect((error as CompilationError).code).toBe('vault_unavailable');
+    expect((error as CompilationError).statusCode).toBe(503);
+    const empty = new CompilationError([]);
+    expect(empty.message).toBe('Compilation failed');
+    const conflict = new CompilationError([
+      { code: 'config_conflict', key: 'k', itemId: 'i1', slug: 's1', message: 'conflict' },
+      { code: 'config_conflict', key: 'k', itemId: 'i1', slug: 's1', message: 'duplicate issue' },
+      { code: 'config_conflict', key: 'other', itemId: 'i2', slug: 's2', displayName: 'Display', message: 'conflict2' },
+    ]);
+    expect(conflict.conflicts?.length).toBe(2);
+    expect(conflict.conflicts?.[0]?.blocks.length).toBe(1);
+    // preview removed and changed paths
+    const manifest = compiler.compile(
+      { projectId: 'p', refs: [{ itemId: 'ctx' }], configPathManaged: false },
+      new MemoryRepo(new Map([['ctx', [contextVersion('ctx', 'ctx', 'plain')]]])),
+      resolverWith(),
+    );
+    const preview = buildPreview(manifest, [
+      { path: 'context/ctx.md', contentHash: 'different' },
+      { path: 'old/file.txt', contentHash: 'x' },
+    ]);
+    expect(preview.diff.changed).toEqual(['context/ctx.md']);
+    expect(preview.diff.removed).toEqual(['old/file.txt']);
+    expect(preview.diff.added).toEqual(['opencode.json']);
   });
 });
