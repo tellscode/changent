@@ -38,7 +38,7 @@ describe('metadata database', () => {
     const journal = second.db.pragma('journal_mode', { simple: true });
     expect(String(journal).toLowerCase()).toBe('wal');
     const count = second.db.prepare('SELECT COUNT(*) AS n FROM schema_migrations').get() as { n: number };
-    expect(count.n).toBe(2);
+    expect(count.n).toBe(3);
     second.close();
     expect(existsSync(join(dataDir, 'unrelated.txt'))).toBe(true);
   });

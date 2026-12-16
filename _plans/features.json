@@ -209,7 +209,7 @@
       "id": "F-012",
       "phase": 2,
       "title": "Implement config-block and context-document library APIs",
-      "status": "todo",
+      "status": "done",
       "depends_on": [
         "F-011"
       ],

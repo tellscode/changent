@@ -14,6 +14,8 @@ import type { ServerConfig } from './config.js';
 import { DataDirLock } from './lock.js';
 import { registerErrorHandling, registerSecurity, createCsrfToken } from './security.js';
 import { TargetResolver, TargetUnavailableError } from './targets.js';
+import { createServices, type AppServices } from './services.js';
+import { registerLibraryRoutes } from './routes/library.js';
 
 export interface AppOptions {
   version?: string;
@@ -23,6 +25,7 @@ export interface AppOptions {
   dataDir?: string;
   acquireLock?: boolean;
   vaultStatus?: 'available' | 'unavailable';
+  services?: AppServices;
 }
 
 const PACKAGE_VERSION = '1.0.0';
@@ -62,6 +65,14 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
     });
   }
 
+  let services = options.services;
+  if (!services && options.dataDir) {
+    services = createServices(options.dataDir, config);
+    app.addHook('onClose', async () => {
+      services?.close();
+    });
+  }
+
   const csrfToken = createCsrfToken();
   const resolver = new TargetResolver(config.manifestPath, config.targetsRoot);
   registerSecurity(app, config, csrfToken);
@@ -87,6 +98,10 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
       };
     }),
   }));
+  if (services) {
+    registerLibraryRoutes(app, services);
+  }
+
   app.get<{ Params: { projectId: string } }>('/api/projects/:projectId/target-status', async (request) => {
     const { projectId } = request.params;
     if (!/^[0-9a-f-]{36}$/i.test(projectId) || projectId.includes('..') || projectId.includes('%')) {

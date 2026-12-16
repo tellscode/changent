@@ -1,4 +1,5 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { ZodError } from 'zod';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { makeErrorResponse } from '@changent/shared';
 import type { ServerConfig } from './config.js';
@@ -91,6 +92,16 @@ export function registerSecurity(app: FastifyInstance, config: ServerConfig, csr
 
 export function registerErrorHandling(app: FastifyInstance): void {
   app.setErrorHandler((error, request, reply) => {
+    if (error instanceof ZodError) {
+      return reply.code(400).send(
+        makeErrorResponse('validation_failed', 'Validation failed', String(request.id), {
+          issues: error.issues.map((issue) => ({
+            path: issue.path.join('.'),
+            message: issue.message,
+          })),
+        }),
+      );
+    }
     if (error instanceof AppError) {
       return reply
         .code(error.statusCode)

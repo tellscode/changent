@@ -60,4 +60,41 @@ export const MIGRATIONS: Migration[] = [
       BEGIN SELECT RAISE(ABORT, 'versions are immutable'); END;
     `,
   },
+  {
+    version: 3,
+    name: 'library_profiles_projects',
+    sql: `
+      CREATE TABLE items (
+        id TEXT PRIMARY KEY,
+        category TEXT NOT NULL,
+        slug TEXT NOT NULL,
+        display_name TEXT NOT NULL,
+        description TEXT,
+        created_at TEXT NOT NULL,
+        archived_at TEXT,
+        latest_version_id TEXT,
+        UNIQUE(category, slug)
+      );
+      CREATE INDEX idx_items_category ON items(category);
+
+      CREATE TABLE profiles (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        name_lower TEXT NOT NULL UNIQUE,
+        description TEXT,
+        enabled_json TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        archived_at TEXT,
+        current_seq INTEGER NOT NULL DEFAULT 0
+      );
+
+      CREATE TABLE project_states (
+        project_id TEXT PRIMARY KEY,
+        current_json TEXT NOT NULL,
+        auto_apply INTEGER NOT NULL DEFAULT 0,
+        current_seq INTEGER NOT NULL DEFAULT 0,
+        updated_at TEXT NOT NULL
+      );
+    `,
+  },
 ];
