@@ -279,3 +279,17 @@ input:disabled, textarea:disabled, select:disabled { opacity: 0.6; }
   .dialog-backdrop { padding: 0.5rem; }
   .apply-bar { position: static; }
 }
+.highlighted {
+  white-space: pre-wrap; font-family: var(--mono); font-size: 0.82rem;
+  background: var(--bg-sunken); border: 1px solid var(--border); border-radius: 7px;
+  padding: 0.55rem; overflow-wrap: anywhere; max-height: 18rem; overflow: auto;
+}
+.placeholder-token {
+  background: var(--amber-bg); color: var(--amber); border-radius: 4px; padding: 0 0.15rem;
+  font-weight: 650;
+}
+.placeholder-escaped { text-decoration: underline dotted; }
+.preview-block { margin-top: 0.6rem; }
+.preview-block h3 { margin-bottom: 0.35rem; }
+.item-summary-card { display: flex; flex-direction: column; }
+.item-summary-card .card-actions { margin-top: auto; padding-top: 0.75rem; }

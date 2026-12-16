@@ -68,6 +68,7 @@ export class ApiError extends Error {
     readonly status: number,
     readonly details?: unknown,
     readonly requestId?: string,
+    readonly serverMessage?: string,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -97,6 +98,14 @@ const FRIENDLY_MESSAGES: Record<string, string> = {
 
 export function friendlyErrorMessage(error: ApiError): string {
   const mapped = FRIENDLY_MESSAGES[error.code];
+  if (
+    error.code === 'validation_failed' &&
+    error.serverMessage &&
+    !(error.details as { issues?: unknown } | undefined)?.issues
+  ) {
+    return error.serverMessage;
+  }
+  if ((error.code === 'not_found' || error.code === 'import_failed') && error.serverMessage) return error.serverMessage;
   if (error.code === 'secret_missing') {
     const missing = (error.details as { missing?: string[] } | undefined)?.missing;
     if (missing && missing.length > 0) return `Missing credential${missing.length === 1 ? '' : 's'}: ${missing.join(', ')}`;
@@ -211,6 +220,7 @@ export class ApiClient {
       response.status,
       payload.details,
       payload.requestId,
+      payload.message,
     );
     return error;
   }
@@ -285,11 +295,11 @@ export class ApiClient {
     return this.request('GET', `/api/items/${encodeURIComponent(itemId)}`, { schema: ItemDetailSchema });
   }
 
-  async createItem(input: z.input<typeof CreateItemSchema>): Promise<ItemDetail> {
+  async createItem(input: unknown): Promise<ItemDetail> {
     return this.request('POST', '/api/items', { body: CreateItemSchema.parse(input), schema: ItemDetailSchema });
   }
 
-  async updateItem(itemId: string, input: z.input<typeof UpdateItemSchema>): Promise<ItemDetail> {
+  async updateItem(itemId: string, input: unknown): Promise<ItemDetail> {
     return this.request('PATCH', `/api/items/${encodeURIComponent(itemId)}`, {
       body: UpdateItemSchema.parse(input),
       schema: ItemDetailSchema,

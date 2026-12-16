@@ -634,7 +634,7 @@
       "id": "F-041",
       "phase": 6,
       "title": "Build the Library and item-authoring UI",
-      "status": "todo",
+      "status": "done",
       "depends_on": [
         "F-040",
         "F-012",
