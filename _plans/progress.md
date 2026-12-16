@@ -4,9 +4,9 @@
 | --- | --- |
 | Plan | [`SPEC.md`](./SPEC.md) / [`features.json`](./features.json) / [`PROMPT.md`](./PROMPT.md) |
 | Last updated | 2026-12-16 |
-| Overall | **2 / 35 features done** |
+| Overall | **3 / 35 features done** |
 | Current focus | None |
-| Next eligible feature | **F-003** — Implement the Makefile lifecycle and authorization report |
+| Next eligible feature | **F-004** — Enforce the local API boundary and single-instance behavior |
 
 `features.json` is the authoritative state for each feature. This file records the current focus, evidence, verification history, decisions, blockers, and counts. Counts here must always match the JSON.
 
@@ -14,7 +14,7 @@
 
 | Phase | Name | Done | Total |
 | --- | --- | ---: | ---: |
-| 0 | Foundation and access boundary | 2 | 4 |
+| 0 | Foundation and access boundary | 3 | 4 |
 | 1 | Persistence and history | 0 | 2 |
 | 2 | Library, profiles, and project state | 0 | 5 |
 | 3 | Credentials | 0 | 2 |
@@ -23,10 +23,11 @@
 | 6 | User interface | 0 | 8 |
 | 7 | Verification and operator delivery | 0 | 2 |
 | 8 | Promotional website, open-source release, and final closure | 0 | 5 |
-| **Total** | | **2** | **35** |
+| **Total** | | **3** | **35** |
 
 ## Completed
 
+- **F-003 — Implement the Makefile lifecycle and authorization report.** Root `Makefile` with `init`, `start`, `stop`, `restart` (`up -d --build --force-recreate` after regenerating artifacts), `status`, `logs`, `authorized`, `add-project`, `remove-project`, `test`, `test-host`, `test-browser`, `e2e-lifecycle`. `scripts/verify-make-lifecycle.sh` exercises the real Docker lifecycle with a disposable workspace (real skip when Docker is unavailable); CLI reports running container state with clean fallback when Docker is absent.
 - **F-002 — Build the host access manifest, generator, and container isolation.** Python stdlib host tool in `tools/access/` (`core.py`, `cli.py`): strict `access.json` v1 validation (unknown fields, UUID/slug/derived paths, duplicate IDs/slugs/targets), validated add/remove project with `.opencode` creation only when absent (mode 0775) and rollback, deterministic Compose and runtime manifest generation, idempotent 32-byte mode-0600 master key, atomic multi-file writes with rollback, and `authorized`/`status` output comparing running mounts. Tests in `tools/access/tests/test_access.py`.
 - **F-001 — Scaffold the application and quality gates.** npm-workspaces monorepo (`packages/shared`, `packages/server`, `packages/web`), strict TypeScript, ESLint flat config, Vitest, Vite React SPA, Fastify server serving `GET /api/health` through shared Zod schema and built SPA, multi-stage non-root `Dockerfile` with configurable `PORT`, `.dockerignore`, Playwright smoke test, and container smoke script with Docker-unavailable skip. Runtime dependency lockfile committed.
 
@@ -48,6 +49,9 @@ _None._
 | 2026-12-16 | F-001 | `node scripts/container-check.mjs` | Real SKIP: Docker not installed in environment |
 | 2026-12-16 | F-002 | `python3 -m unittest discover -s tools/access/tests` | Pass (23 tests: malformed manifests, path validation, atomic rollback, deterministic generation, key preservation, mount exactness) |
 | 2026-12-16 | F-002 | `python3 -m coverage run --branch -m unittest discover -s tools/access/tests && python3 -m coverage report --include='tools/access/*'` | Pass: `core.py` 98% branch, `cli.py` 93%, total 98% |
+| 2026-12-16 | F-003 | `python3 -m unittest discover -s tools/access/tests` | Pass (24 tests incl. container-state and CLI status) |
+| 2026-12-16 | F-003 | `make init && make status && make authorized` in temp state | Pass: key/artifacts created, truthful not-running output |
+| 2026-12-16 | F-003 | `make e2e-lifecycle` (`scripts/verify-make-lifecycle.sh`) | Real SKIP: Docker not installed in environment (full scenario script ready for Docker hosts) |
 
 ## Decisions and clarifications
 

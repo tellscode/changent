@@ -101,7 +101,7 @@
       "id": "F-003",
       "phase": 0,
       "title": "Implement the Makefile lifecycle and authorization report",
-      "status": "todo",
+      "status": "done",
       "depends_on": [
         "F-002"
       ],
