@@ -1,9 +1,8 @@
 import { spawn } from 'node:child_process';
 import { chromium } from '@playwright/test';
-import { mkdirSync } from 'node:fs';
 const server = spawn(process.execPath, ['scripts/e2e-server.mjs'], { env: { ...process.env, E2E_PORT: '3155' }, stdio: 'ignore' });
 const base = 'http://127.0.0.1:3155';
-async function wait() { for (let i=0;i<60;i++){ try { if ((await fetch(base+'/api/health')).ok) return; } catch {} await new Promise(r=>setTimeout(r,150)); } throw new Error('server'); }
+async function wait() { for (let i=0;i<60;i++){ try { if ((await fetch(base+'/api/health')).ok) return; } catch { /* retry */ } await new Promise(r=>setTimeout(r,150)); } throw new Error('server'); }
 try {
   await wait();
   const boot = await (await fetch(base+'/api/bootstrap')).json();

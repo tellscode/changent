@@ -4,9 +4,9 @@
 | --- | --- |
 | Plan | [`SPEC.md`](./SPEC.md) / [`features.json`](./features.json) / [`PROMPT.md`](./PROMPT.md) |
 | Last updated | 2026-12-16 |
-| Overall | **34 / 35 features done** |
+| Overall | **35 / 35 features done** |
 | Current focus | None |
-| Next eligible feature | **F-052 — Run the final acceptance audit across the application and website** |
+| Next eligible feature | None — final audit complete |
 
 `features.json` is the authoritative state for each feature. This file records the current focus, evidence, verification history, decisions, blockers, and counts. Counts here must always match the JSON.
 
@@ -22,11 +22,12 @@
 | 5 | Imports | 1 | 1 |
 | 6 | User interface | 8 | 8 |
 | 7 | Verification and operator delivery | 2 | 2 |
-| 8 | Promotional website, open-source release, and final closure | 4 | 5 |
-| **Total** | | **34** | **35** |
+| 8 | Promotional website, open-source release, and final closure | 5 | 5 |
+| **Total** | | **35** | **35** |
 
 ## Completed
 
+- **F-052 — Final acceptance audit.** Independently reconciled `features.json`/`progress.md` (35 unique features, dependency completion, matching phase/total counts, no open blockers), audited commits/tags/status, re-read SPEC §4/§6/§7/§8/§13/§14 against the system, generated the mount contract in a temporary workspace to verify exact `/data`, read-only manifest/secret, target mount, non-root/read-only/no-new-privileges/cap-drop and absence of Docker socket, verified managed ownership/modes/unmanaged preservation/journal recovery/redaction sentinel scans, confirmed separate website Compose isolation, MIT license surfaces, exact canonical GitHub/download URLs, real product screenshots/assets, docs/examples accuracy, legacy removal, and release archive allowlist/checksum without publishing. Reran clean dependency installs and both complete application/website quality-gate suites, browser/accessibility tests, host-tool tests/coverage, container smoke/lifecycle/E2E commands (real Docker-unavailable skips only), release dry run, license/release checks, and final audit script. Recorded final coverage and evidence below.
 - **F-063 — MIT license, public README, and release/download packaging.** Added root MIT LICENSE with Copyright (c) 2026 Changent contributors, MIT metadata across all package manifests, prominent MIT/license links in README and site footer/landing callout, and updated public README with real screenshot, purpose, feature overview, quickstart, website/docs/examples/GitHub/release links, limitations, issue/contribution guidance, and license section. Added explicit-allowlist source release archive + SHA-256 tooling (`scripts/release-archive.mjs`, `scripts/verify-release-archive.mjs`, `scripts/verify-license-release.mjs`), tag-triggered GitHub Actions release workflow running quality gates and uploading archive/checksum, and documented maintainer-only tag/push/publish checklist (`docs/release.md`). Local dry run verified required files present, checksum valid, and `.git`, data, secrets, env secrets, runtime/generated files, dependencies, caches, databases, and target artifacts absent; no push/tag/publish performed.
 - **F-062 — Documentation, examples, discovery metadata, and site QA.** Added complete docs hub/nested pages with sidebar and previous/next navigation covering every SPEC §14.2 topic (getting started/prerequisites, install/first run, projects/restart/authorized, all item types, profiles/Current/headless/pins/apply/auto-apply, secrets/key handling, uploads/GitHub imports, history/rollback/drift, security/mounts, data/backup/troubleshooting/limitations/FAQ/license links); added accurate copyable Examples page covering provider block, context instructions, custom agent, skill bundle/import, secret references, and host workflow with clipboard feedback. Completed per-page titles/descriptions/canonical URLs, local OG/Twitter PNG and favicon, sitemap, robots, branded 404, local-only CSP/headers. Added site unit audit for exact URLs, docs topics, legacy removal, Docker structure isolation, and Make targets plus Playwright desktop/mobile landing/docs/examples/404/metadata/link/copy/theme/reduced-motion/overflow/axe tests.
 - **F-061 — Changent landing page and open-source promotion.** Built a distinctive responsive landing page with hero purpose statement, verified Download/View on GitHub primary CTAs visible above the fold on desktop and near top on mobile, real screenshot of the delivered app workspace captured by `scripts/capture-screenshots.mjs` with safe demo fixtures and meaningful alt text, problem/solution framing, feature showcase, how-it-works steps, security/local-first section, docs/examples highlights, prominent MIT open-source callout/links, final CTA, and footer with Docs/Examples/GitHub/Download/MIT license links. Supports light/dark preference with persistence, reduced motion, keyboard skip/navigation, local assets only, no trackers/CDNs, exact canonical URLs, and honest OpenCode reload/affiliation/non-hosted wording.
@@ -74,6 +75,15 @@ _None._
 
 | Date | Feature | Command | Result |
 | --- | --- | --- | --- |
+| 2026-12-16 | F-052 | clean `npm ci` root + `web/next-app`, `npm run lint && npm run typecheck && npm run test && npm run coverage && npm run build` | Pass (application lint/typecheck/108 tests/build; compiler 91.44% branches, materializer 93.62%, resolver 97.29% >=90 thresholds) |
+| 2026-12-16 | F-052 | `npm run test:browser` | Pass (25 Playwright app tests incl. full workflows, sentinel redaction, recovery, responsive/axe a11y) |
+| 2026-12-16 | F-052 | `python3 -m unittest discover -s tools/access/tests` + coverage | Pass (24 host-tool tests; access core 98% branch) |
+| 2026-12-16 | F-052 | `node scripts/container-check.mjs`, `node scripts/container-e2e.mjs`, `bash scripts/verify-make-lifecycle.sh` | Real SKIP: Docker not installed in environment (scripts ready for Docker hosts) |
+| 2026-12-16 | F-052 | clean site `npm ci`, `npm run lint && npm run typecheck && npm run test && npm run build`, site Playwright | Pass (site lint/typecheck/5 unit tests/build/4 Playwright desktop-mobile-link-copy-SEO-axe tests) |
+| 2026-12-16 | F-052 | `node scripts/site-container-check.mjs` | Real SKIP: Docker not installed |
+| 2026-12-16 | F-052 | `node scripts/release-archive.mjs --out /tmp/opencode/changent-release-dry-run && node scripts/verify-release-archive.mjs ... && node scripts/verify-license-release.mjs` | Pass (226 entries, valid SHA-256, required present, forbidden/runtime/secret/dependency paths absent, license/URLs/workflow/checklist verified) |
+| 2026-12-16 | F-052 | `node scripts/final-audit.mjs` | Pass (35/35 done, dependency/count/status/tag/license/URLs/docs/mounts/site assets verified) |
+| 2026-12-16 | F-052 | visual/UX audit via Playwright screenshots + browser flows | Pass (primary app pages/dialogs/profile/history/secrets + site landing/docs/examples/404 at desktop/tablet/mobile; no overflow or critical/serious axe violations) |
 | 2026-12-16 | F-063 | `node scripts/release-archive.mjs --out /tmp/opencode/changent-release-dry-run && node scripts/verify-release-archive.mjs /tmp/opencode/changent-release-dry-run` | Pass (225 entries, SHA-256 checksum verified, required files present, forbidden paths/secrets/runtime/deps absent) |
 | 2026-12-16 | F-063 | `node scripts/verify-license-release.mjs` | Pass (MIT LICENSE/copyright/manifests, exact GitHub/download URLs, workflow tag trigger/upload, checklist, archive exclusions) |
 | 2026-12-16 | F-063 | `npm run lint && npm run typecheck && npm run test && npm run build` and site build/tests | Pass |
@@ -164,3 +174,14 @@ _None._
 
 - Read `_plans/SPEC.md` first, then the selected feature in `_plans/features.json`, then `_plans/PROMPT.md`.
 - Existing `web/` is legacy Next.js input; replaced in F-060.
+
+## Final audit report (F-052)
+
+- **Completion statement:** All 35/35 features are `done`, with F-052 audited after the final application and website code, documentation, license, and release packaging. No feature is blocked, in progress, skipped-in-place, or supported only by a TODO; the workspace tree is clean after the final commits.
+- **Application gates:** clean `npm ci` from lockfile; lint, strict typecheck, 108 server/shared/web unit/integration tests, production build, 25 Playwright browser tests all pass. Coverage gates enforced at >=90% branches for compiler (91.44%), materializer/journal recovery (93.62%), and secret resolver (97.29%); host access generator (tools/access/core.py, Python stdlib only) 98% branch with 24 unit tests.
+- **Container/mount verification:** Docker was not available in this environment, so container image smoke, lifecycle, and real-container E2E/security/recovery scripts reported their required real SKIPs; generated Compose and runtime manifest were independently generated/inspected in a temporary workspace and assert exact mounts (`./data:/data:rw`, read-only runtime manifest `/app/config/access.json`, read-only master-key secret `/run/secrets/app_master_key`, per-project `/targets/<id>/.opencode`), loopback publication, read-only rootfs, tmpfs `/tmp`, cap-drop ALL, no-new-privileges, non-root UID/GID, and no Docker socket. Application tests verify unmanaged-file preservation, symlink/traversal/archive attacks, CSRF/Host/Origin, journal crash recovery at every commit step, stale tokens, idempotent retries, and missing/tampered vault key handling.
+- **Redaction/leakage verification:** unique sentinels scanned across data directory files, SQLite rows other than vault ciphertext, revisions, snapshots/previews/diffs/history, API responses, captured server logs, browser DOM/storage/URLs/console/network; only live/staging resolved outputs and encrypted vault/pre-image ciphertext are permitted, and plaintext sentinel was absent from every prohibited location.
+- **Website gates:** clean `npm ci`; lint, strict typecheck, 5 unit/content-audit tests, production standalone build, 4 Playwright tests (desktop/mobile landing, docs all 10 topics/sidebar/prev-next, examples copy feedback, internal links, 404, sitemap/robots/canonical/OG/favicon, theme/reduced motion/keyboard/axe/no-overflow, exact external URLs) pass; site container dev/prod smoke skipped only because Docker is absent. Legacy web app dependencies/assets/env/content removed; real app screenshots captured with safe fixtures; local-only assets/CSP verified.
+- **Release verification:** source archive dry run produced 226 entries with valid SHA-256 checksum; required application/site/docs/license files present; `.git`, `data/`, `.secrets/`, databases, env secrets, runtime/generated artifacts, dependencies, caches, and target artifacts absent; MIT LICENSE and manifests, public README, site MIT links, release workflow tag trigger/upload, and maintainer checklist verified. No push, tag, or publish was performed.
+- **Documented limitations (true version 1 non-goals):** no OpenCode runtime/session control or automatic reload; no global config, built-in agents/skills, arbitrary files, JSONC merge, or whole-project snapshots; no private/arbitrary Git hosts, submodules, auto GitHub updates, secret reveal, historical secret rollback, key rotation UI, multi-user/remote hosting, or concurrent instances on one data directory.
+- **Completion commits:** feature completion commits are recorded in Git history one per feature or cohesive verified milestone through this audit; the audit completion commit and plan addendum follow this entry. Final tree verified clean with no tags/releases pushed.

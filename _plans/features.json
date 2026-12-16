@@ -1020,7 +1020,7 @@
       "id": "F-052",
       "phase": 8,
       "title": "Run the final acceptance audit across the application and website",
-      "status": "todo",
+      "status": "done",
       "depends_on": [
         "F-050",
         "F-051",
