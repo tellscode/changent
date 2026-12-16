@@ -372,7 +372,7 @@
       "id": "F-021",
       "phase": 3,
       "title": "Implement placeholder parsing, credential resolution, and redaction rules",
-      "status": "todo",
+      "status": "done",
       "depends_on": [
         "F-020"
       ],
