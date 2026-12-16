@@ -8,6 +8,7 @@ import { CredentialVault } from './vault.js';
 import { CompilerService } from './compiler-service.js';
 import { Materializer } from './materializer.js';
 import { ApplyEngine } from './apply-engine.js';
+import { GitHubImporter } from './github-import.js';
 import { PreImageStore } from './preimages.js';
 import { SecretResolver } from './resolver.js';
 import { SkillIngestor } from './skill-ingest.js';
@@ -34,6 +35,7 @@ export interface AppServices {
   applyEngine: ApplyEngine;
   ingestor: SkillIngestor;
   skills: SkillService;
+  githubImporter: GitHubImporter;
   close: () => void;
 }
 
@@ -62,6 +64,7 @@ export function createServices(dataDir: string, config?: ServerConfig): AppServi
   projects.onChange = (event) => applyEngine.handleEvent(event);
   const ingestor = new SkillIngestor(dataDir);
   const skills = new SkillService(blobs, library, ingestor);
+  const githubImporter = new GitHubImporter(library, skills, blobs, ingestor);
   return {
     dataDir,
     database,
@@ -80,6 +83,7 @@ export function createServices(dataDir: string, config?: ServerConfig): AppServi
     applyEngine,
     ingestor,
     skills,
+    githubImporter,
     close: () => database.close(),
   };
 }

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { SKILL_LIMITS, SkillBundleEditSchema, SkillFileSchema, type SkillFile } from '@changent/shared';
+import { SKILL_LIMITS, SkillBundleEditSchema, SkillFileSchema, type Provenance, type SkillFile } from '@changent/shared';
 import { parseFrontmatter } from './agent-validation.js';
 import { ValidationError } from './errors.js';
 import type { LibraryService, VersionContent } from './library.js';
@@ -38,7 +38,7 @@ export class SkillService {
   createFromIngested(
     ingested: IngestedSkill,
     fields: { slug: string; displayName: string; description?: string },
-    provenance: { source: 'upload'; originalName: string; importedAt: string },
+    provenance: Provenance,
   ) {
     const { files } = this.manifestFromIngested(ingested);
     const contentHash = sha256Stable(
@@ -60,6 +60,36 @@ export class SkillService {
       contentHash,
       metadata,
       provenance,
+    });
+  }
+
+  updateSkillFromIngested(
+    itemId: string,
+    expectedToken: string,
+    ingested: IngestedSkill,
+    fields: { displayName?: string; description?: string },
+    provenance: Provenance,
+  ) {
+    const { files } = this.manifestFromIngested(ingested);
+    const contentHash = sha256Stable(
+      JSON.stringify({ metadata: ingested.metadata, files: [...files].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)) }),
+    );
+    const row = this.library.rowForInternal(itemId);
+    if (row.category !== 'skill') throw new ValidationError('Existing item is not a skill bundle');
+    const metadata: VersionContent = {
+      category: 'skill',
+      displayName: fields.displayName ?? row.display_name,
+      ...(fields.description ? { description: fields.description } : row.description ? { description: row.description } : {}),
+      provenance,
+      skillFiles: files,
+      skillMeta: ingested.metadata,
+    };
+    return this.library.updatePreparedItem(itemId, {
+      expectedToken,
+      contentHash,
+      metadata,
+      ...(fields.displayName ? { displayName: fields.displayName } : {}),
+      ...(fields.description !== undefined ? { description: fields.description } : {}),
     });
   }
 

@@ -577,7 +577,7 @@
       "id": "F-030",
       "phase": 5,
       "title": "Implement pinned public GitHub imports",
-      "status": "todo",
+      "status": "done",
       "depends_on": [
         "F-004",
         "F-013",

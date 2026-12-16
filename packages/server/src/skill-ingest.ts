@@ -124,7 +124,7 @@ export class SkillIngestor {
   }
 
   /** Extract a ZIP with zip-slip, symlink, duplicate, special-file, and size checks. */
-  async extractZip(zipPath: string, quarantine: string, originalName = 'bundle.zip'): Promise<IngestedSkill> {
+  async extractZip(zipPath: string, quarantine: string, originalName = 'bundle.zip', requireSkill = true): Promise<IngestedSkill> {
     const extractionRoot = join(quarantine, 'tree');
     mkdirSync(extractionRoot, { recursive: true, mode: 0o700 });
     const seenPaths = new Set<string>();
@@ -238,7 +238,7 @@ export class SkillIngestor {
         // already closed
       }
     }
-    return this.scanTree(extractionRoot, originalName);
+    return this.scanTree(extractionRoot, originalName, requireSkill);
   }
 
   /** Write one folder-upload file into quarantine after path validation. */
@@ -313,7 +313,7 @@ export class SkillIngestor {
   }
 
   /** Validate an extracted tree and read all regular files. */
-  scanTree(rootDir: string, originalName: string): IngestedSkill {
+  scanTree(rootDir: string, originalName: string, requireSkill = true): IngestedSkill {
     const root = resolve(rootDir);
     const files: Array<SkillFile & { data: Buffer }> = [];
     let totalBytes = 0;
@@ -386,6 +386,9 @@ export class SkillIngestor {
     walk(root, 0, '');
     files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 
+    if (!requireSkill) {
+      return { metadata: {}, files, originalName };
+    }
     const skillFile = files.find((f) => f.path === 'SKILL.md');
     if (!skillFile) {
       throw new ValidationError('Skill bundle must contain SKILL.md at its root', {
