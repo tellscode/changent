@@ -50,7 +50,7 @@ export const ApplyOperationSchema = z.object({
   projectId: z.string(),
   kind: z.string(),
   trigger: ApplyTriggerSchema.nullable(),
-  status: z.enum(['succeeded', 'failed', 'blocked']),
+  status: z.enum(['succeeded', 'failed', 'blocked', 'cancelled']),
   idempotencyKey: z.string().nullable(),
   snapshotId: z.string().nullable(),
   revisionSeq: z.number().int().positive().nullable(),
@@ -72,7 +72,7 @@ export type ApplyResult = z.infer<typeof ApplyResultSchema>;
 
 export const ApplyStatusSchema = z.object({
   projectId: z.string(),
-  state: z.enum(['applied', 'pending', 'blocked', 'recovery_required', 'target_unavailable']),
+  state: z.enum(['applied', 'pending', 'blocked', 'drifted', 'recovery_required', 'target_unavailable']),
   code: z.string().nullable(),
   message: z.string().nullable(),
   details: z.unknown().optional(),

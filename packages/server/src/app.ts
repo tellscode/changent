@@ -23,6 +23,7 @@ import { registerProjectStateRoutes } from './routes/projects.js';
 import { registerSecretRoutes } from './routes/secrets.js';
 import { registerCompileRoutes } from './routes/compile.js';
 import { registerApplyRoutes } from './routes/apply.js';
+import { registerDriftRoutes } from './routes/drift.js';
 
 export interface AppOptions {
   version?: string;
@@ -83,6 +84,14 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
     if (failed.length > 0) {
       app.log.warn({ projects: failed.map((r) => r.projectId) }, 'some projects require recovery');
     }
+    // Startup drift reconciliation: check every project without mutating target files.
+    for (const project of services.resolver.listProjects()) {
+      try {
+        services.applyEngine.detectDrift(project.id);
+      } catch {
+        app.log.warn({ projectId: project.id }, 'project drift check failed');
+      }
+    }
   }
 
   await app.register(fastifyMultipart, {
@@ -123,6 +132,7 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
     registerSecretRoutes(app, services);
     registerCompileRoutes(app, services);
     registerApplyRoutes(app, services);
+    registerDriftRoutes(app, services);
   }
 
   app.get<{ Params: { projectId: string } }>('/api/projects/:projectId/target-status', async (request) => {

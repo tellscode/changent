@@ -492,7 +492,7 @@
       "id": "F-025",
       "phase": 4,
       "title": "Implement drift detection and guarded resolution",
-      "status": "todo",
+      "status": "done",
       "depends_on": [
         "F-024"
       ],

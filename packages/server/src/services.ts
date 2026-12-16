@@ -56,7 +56,7 @@ export function createServices(dataDir: string, config?: ServerConfig): AppServi
   const materializer = new Materializer(database, resolver, preImages);
   const secretResolver = new SecretResolver(vault);
   const compiler = new CompilerService(projects, library, versions, blobs, secretResolver, materializer);
-  const applyEngine = new ApplyEngine({ database, projects, compiler, materializer, revisions, blobs, resolver });
+  const applyEngine = new ApplyEngine({ database, projects, compiler, materializer, revisions, blobs, resolver, preImages, secretResolver });
   library.onChange = (event) => applyEngine.handleEvent(event);
   vault.onChange = (event) => applyEngine.handleEvent(event);
   projects.onChange = (event) => applyEngine.handleEvent(event);

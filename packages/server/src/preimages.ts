@@ -99,6 +99,19 @@ export class PreImageStore {
     }));
   }
 
+  getMetadata(id: string): PreImageMetadata | null {
+    const row = this.database.db.prepare('SELECT * FROM pre_images WHERE id = ?').get(id) as PreImageRow | undefined;
+    if (!row) return null;
+    return {
+      id: row.id,
+      projectId: row.project_id,
+      path: row.path,
+      kind: row.kind,
+      plaintextSize: row.plaintext_size,
+      createdAt: row.created_at,
+    };
+  }
+
   /** Server-side restore-only decryption. Never expose this through HTTP serializers. */
   revealForRestore(id: string): Buffer {
     const row = this.database.db.prepare('SELECT * FROM pre_images WHERE id = ?').get(id) as PreImageRow | undefined;
