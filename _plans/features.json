@@ -1,0 +1,750 @@
+{
+  "schemaVersion": 1,
+  "project": "Changent",
+  "spec": "SPEC.md",
+  "updated": "2026-12-16",
+  "statusValues": {
+    "todo": "Not started, or no verified implementation exists.",
+    "in_progress": "Actively being implemented; progress.md records the current focus.",
+    "blocked": "Cannot proceed without a recorded decision, fix, or external prerequisite.",
+    "done": "All acceptance criteria met; verification commands passed on the current tree; evidence is in progress.md."
+  },
+  "phases": [
+    {
+      "id": 0,
+      "name": "Foundation and access boundary"
+    },
+    {
+      "id": 1,
+      "name": "Persistence and history"
+    },
+    {
+      "id": 2,
+      "name": "Library, profiles, and project state"
+    },
+    {
+      "id": 3,
+      "name": "Credentials"
+    },
+    {
+      "id": 4,
+      "name": "Compilation, apply, and rollback"
+    },
+    {
+      "id": 5,
+      "name": "Imports"
+    },
+    {
+      "id": 6,
+      "name": "User interface"
+    },
+    {
+      "id": 7,
+      "name": "Verification and operator delivery"
+    },
+    {
+      "id": 8,
+      "name": "Promotional website, open-source release, and final closure"
+    }
+  ],
+  "features": [
+    {
+      "id": "F-001",
+      "phase": 0,
+      "title": "Scaffold the application and quality gates",
+      "status": "todo",
+      "depends_on": [],
+      "spec_sections": ["1", "12"],
+      "summary": "Create the TypeScript monorepo, strict tooling, server/web/shared packages, a production multi-stage container, a minimal API health route, and a served SPA placeholder.",
+      "acceptance": [
+        "The repository has separate server, web, and shared-schema packages with TypeScript strict mode and working dev, build, typecheck, lint, unit-test, and browser-test scripts.",
+        "A Fastify-equivalent server serves the built SPA and GET /api/health; the response uses the shared schema layer and contains no secrets.",
+        "The multi-stage Dockerfile builds the SPA and server, runs as a non-root user, and starts a configurable port without a source checkout or compiler toolchain in the final image.",
+        "The baseline lint, typecheck, unit test, and production build commands pass on a clean checkout."
+      ],
+      "verification": [
+        "Run every package script from a clean dependency install.",
+        "Build the container image and request /api/health from the running container."
+      ]
+    },
+    {
+      "id": "F-002",
+      "phase": 0,
+      "title": "Build the host access manifest, generator, and container isolation",
+      "status": "todo",
+      "depends_on": ["F-001"],
+      "spec_sections": ["4", "5.1", "5.3", "5.4"],
+      "summary": "Implement the Python standard-library host tool and access schema that validate access.json, generate docker-compose.yaml and the runtime manifest, initialize the master key, and harden the container.",
+      "acceptance": [
+        "The access tool supports validated project add/remove, deterministic generation of the Compose file and runtime manifest, and idempotent master-key initialization with 32 random bytes at mode 0600.",
+        "Add-project validation covers absolute normalized paths, missing/non-directory paths, duplicate slug/ID/path, case-insensitive slug collisions, and a symlinked or non-directory .opencode; failures leave all artifacts byte-for-byte unchanged.",
+        "Add-project creates .opencode only when absent, never modifies existing contents, never starts or recreates a container, and emits a UUID-based container target under /targets/<id>/.opencode.",
+        "Generated Compose contains only the mounts in SPEC §4.1, publishes the app on loopback by default, supplies the key only as a Docker secret, and configures the container user, read-only root filesystem, tmpfs, dropped capabilities, and no-new-privileges.",
+        "Host-tool unit tests cover malformed manifests and paths, atomic failure, deterministic output, key-preservation, and mount-list exactness."
+      ],
+      "verification": [
+        "Run the host-tool test suite with temporary directories.",
+        "Generate artifacts for an empty manifest and for multiple projects; compare repeated output for byte determinism and inspect the declared mounts."
+      ]
+    },
+    {
+      "id": "F-003",
+      "phase": 0,
+      "title": "Implement the Makefile lifecycle and authorization report",
+      "status": "todo",
+      "depends_on": ["F-002"],
+      "spec_sections": ["5.2", "5.3", "5.4", "5.5"],
+      "summary": "Provide init, start, stop, restart, status, logs, authorized, add-project, remove-project, and test targets with real container recreation and a truthful mount audit.",
+      "acceptance": [
+        "make restart regenerates artifacts and recreates the container with an up --force-recreate equivalent, never a plain compose restart; source changes are rebuilt and data/host files survive.",
+        "make add-project and make remove-project update host artifacts atomically without recreating; make authorized then reports restart required until make restart is run.",
+        "make authorized prints data, secret, manifest, and every project mount with mode and compares desired mounts against docker inspect for the running container, without printing key material or credential values.",
+        "make init is idempotent and preserves an existing key; make start initializes missing prerequisites and works with zero projects; make stop leaves data and key intact.",
+        "An integration test or script exercises add, authorized-before-restart, restart, authorized-in-sync, remove, authorized-before-restart, restart, and confirms old target files are no longer mounted while remaining on disk."
+      ],
+      "verification": [
+        "Run the Make lifecycle scenario with Docker against a disposable workspace and temporary host project directories.",
+        "Inspect make authorized output before and after recreation and verify it matches docker inspect."
+      ]
+    },
+    {
+      "id": "F-004",
+      "phase": 0,
+      "title": "Enforce the local API boundary and single-instance behavior",
+      "status": "todo",
+      "depends_on": ["F-003"],
+      "spec_sections": ["4.2", "4.4", "4.5", "11"],
+      "summary": "Add the server-side target resolver, loopback/Origin/Host/CSRF protections, security headers, target confinement utilities, and exclusive data-directory lock.",
+      "acceptance": [
+        "The server binds only the configured internal port, Compose publishes it on loopback, and requests with an unknown Host or cross-origin Origin are rejected; CORS is not enabled.",
+        "Mutating API requests require the per-session CSRF token from bootstrap; missing/invalid tokens fail without changing state.",
+        "Security headers include a restrictive CSP, nosniff, frame denial, and a referrer policy; SPA and API responses use them consistently.",
+        "A target path resolver accepts only IDs from the runtime manifest, enforces containment beneath the target root, rejects traversal and symlinked ancestors, and has no generic path-taking endpoint.",
+        "A second process/container instance pointed at the same data directory refuses to start or refuses mutations with a clear single-instance error; the lock is released on clean shutdown.",
+        "Tests exercise Host/Origin/CSRF failures, traversal encodings, symlink targets, and duplicate-instance startup."
+      ],
+      "verification": [
+        "Run server security tests over the real HTTP listener.",
+        "Start a second server process against the same test data directory and inspect the lock failure."
+      ]
+    },
+    {
+      "id": "F-010",
+      "phase": 1,
+      "title": "Implement durable storage, migrations, and content-addressed blobs",
+      "status": "todo",
+      "depends_on": ["F-001"],
+      "spec_sections": ["4.1", "4.3", "11", "12"],
+      "summary": "Build the SQLite-backed metadata store, migration runner, immutable blob store, path-permission layer, and crash-safe blob writes under /data.",
+      "acceptance": [
+        "Startup creates or migrates the /data database in WAL mode transactionally, with a backup before any destructive migration, and never writes to the application source tree.",
+        "Immutable content is stored by SHA-256 with temp-write, fsync, rename, and read-back verification; identical content deduplicates and partial temp files are never visible as committed blobs.",
+        "Storage directories/files use owner-only permissions for private data, and paths are derived from IDs/hashes rather than user text.",
+        "Database operations needed for one logical mutation run transactionally and roll back completely on failure.",
+        "Tests cover clean initialization, repeated startup, interrupted blob/temp writes, deduplication, migration rollback behavior, and permission bits."
+      ],
+      "verification": [
+        "Run storage integration tests against temporary data directories.",
+        "Initialize twice, reopen the database, and compare stored blob hashes and permissions."
+      ]
+    },
+    {
+      "id": "F-011",
+      "phase": 1,
+      "title": "Implement immutable versions, append-only revisions, and concurrency tokens",
+      "status": "todo",
+      "depends_on": ["F-010"],
+      "spec_sections": ["8.1", "8.2", "11"],
+      "summary": "Add the revision/version domain primitives used by every feature: monotonic revisions, immutable version records, restore links, ETags/stale-state checks, and redaction-safe revision payload rules.",
+      "acceptance": [
+        "Creating a version or appending a revision never updates or deletes an earlier record; IDs/sequences are monotonic and stable across restart.",
+        "Revisions carry kind, timestamp, optional entity IDs, parent, and optional restoredFrom, and expose a shared validator that rejects credential values in payload fields.",
+        "Editable resources return an ETag/revision token and reject mutations with the wrong expected token using a stable stale_state error; failed writes append nothing.",
+        "Generic restore primitives exist for later services to append a restore revision without rewriting history, and list queries are bounded/paginated.",
+        "Tests prove immutability, monotonicity across restart, concurrent stale writes, payload redaction rejection, and listing bounds."
+      ],
+      "verification": [
+        "Run revision/version unit and database integration tests.",
+        "Attempt concurrent mutations with the same expected token and inspect stored revision history."
+      ]
+    },
+    {
+      "id": "F-012",
+      "phase": 2,
+      "title": "Implement config-block and context-document library APIs",
+      "status": "todo",
+      "depends_on": ["F-011"],
+      "spec_sections": ["3.1", "3.3", "6.2", "7.1", "8.2"],
+      "summary": "Provide backend item services and APIs for root-level config blocks and Markdown context documents, including versioning, validation, archive reference checks, and archive exclusion.",
+      "acceptance": [
+        "Config blocks accept a display name, immutable slug, one root key, and any JSON value; reject empty/overlong/control-character keys and the reserved key instructions; equal keys are allowed across separate blocks.",
+        "Context documents accept one UTF-8 Markdown body; both categories support list, get, create, edit-as-new-version, version history, and archive through shared schemas and stable API errors.",
+        "Slugs are lower-case and match the SPEC pattern, are unique per category, and cannot change on edit; display names remain editable.",
+        "Archiving is blocked while any saved profile or project Current references the item, with the referencing IDs reported; archived items are excluded from new selection and cannot gain versions.",
+        "Placeholders remain unmodified templates at this layer; no credential lookup occurs during item storage. Tests cover validation, version immutability, archive blocking/release, and pagination."
+      ],
+      "verification": [
+        "Run library API integration tests for both categories.",
+        "Create two blocks with the same key and confirm the library accepts both until compilation."
+      ]
+    },
+    {
+      "id": "F-013",
+      "phase": 2,
+      "title": "Implement the custom agent library and validation",
+      "status": "todo",
+      "depends_on": ["F-011"],
+      "spec_sections": ["1.2", "6.2", "8.2"],
+      "summary": "Provide backend item services for custom OpenCode agent Markdown files with pinned-version frontmatter validation, immutable slugs, versioning, and archive protection.",
+      "acceptance": [
+        "Agent items store one Markdown file with YAML frontmatter, a display name, and an immutable path-safe slug; create/edit/history/archive are available through the API.",
+        "Validation against the recorded pinned OpenCode version rejects missing required metadata, malformed frontmatter, and reserved built-in agent names while accepting a valid custom primary/subagent fixture.",
+        "Uploading a plain .md agent file through the upload path preserves provenance and applies the same validation and size limits as authoring.",
+        "Archiving follows the shared reference rules, and version history is immutable. Fixtures and tests cover valid, malformed, and reserved-name cases."
+      ],
+      "verification": [
+        "Run agent validation/API tests against fixtures for the pinned OpenCode version.",
+        "Attempt to create or upload a built-in reserved name and confirm rejection with field-level errors."
+      ]
+    },
+    {
+      "id": "F-014",
+      "phase": 2,
+      "title": "Implement skill-bundle library APIs and safe bundle ingestion",
+      "status": "todo",
+      "depends_on": ["F-011"],
+      "spec_sections": ["6.2", "6.6", "9.1", "10.2"],
+      "summary": "Support skill bundles in the library: safe multipart folder/ZIP ingestion, bundle validation, file listing/viewing/editing, binary handling, executable bits, provenance, and immutable versions.",
+      "acceptance": [
+        "A bundle is accepted only with root SKILL.md and valid metadata; all SPEC §6.2 limits are enforced, and symlinks, hard links, special files, absolute/.. or duplicate normalized paths, oversized files/trees, and excess depth/count are rejected before any item is created.",
+        "ZIP and folder ingestion stream into /data/tmp, use unique quarantine directories, never write outside them, and clean up on success/failure; provenance records source kind, original archive/root name, and timestamp.",
+        "Users can list and read bundle files, edit/add/remove UTF-8 text files, read binary metadata/download opaque bytes, and saving any change creates a new immutable version; executable bits are preserved only on safe regular files.",
+        "The server never executes or installs bundle content. Binary files are never templated or decoded as text.",
+        "Adversarial tests cover traversal/zip-slip variants, symlinks, duplicate names after normalization, decompression limits, binary round-trips, executable modes, and failed-ingestion cleanup."
+      ],
+      "verification": [
+        "Run bundle ingestion and validation tests with unit-generated ZIPs and multipart folder payloads.",
+        "Round-trip a bundle containing text, binary data, and an executable script and compare trees, modes, and version history."
+      ]
+    },
+    {
+      "id": "F-015",
+      "phase": 2,
+      "title": "Implement saved profiles as global templates",
+      "status": "todo",
+      "depends_on": ["F-012", "F-013", "F-014"],
+      "spec_sections": ["3.1", "3.2", "8.2"],
+      "summary": "Add profile CRUD and selection management: unique named templates, immediate saved revisions, active/inactive derivation, clone/archive, and immutable profile history.",
+      "acceptance": [
+        "Profiles have a stable ID, unique case-insensitive name, optional description, and enabled item IDs per category; create/rename/clone/archive and toggle add/remove are available through the API.",
+        "Each toggle persists immediately as a profile revision with an expected-state check; no separate draft state is required for profile selections.",
+        "Active/inactive views are derived as enabled IDs versus all non-archived library items of that category; archived items cannot be added, and references to them must be removed before archiving the item.",
+        "Archiving a profile is always allowed and never changes project Current; archived profiles are excluded from apply and cannot be edited, restored, or unarchived.",
+        "Tests cover duplicate names, independent selections in multiple profiles, revision history, archive behavior, and concurrent toggles."
+      ],
+      "verification": [
+        "Run profile service/API tests with items from all four categories.",
+        "Toggle items in two profiles sharing the same library item and verify independent revisions and selections."
+      ]
+    },
+    {
+      "id": "F-016",
+      "phase": 2,
+      "title": "Implement per-project Current, headless state, pinning, and apply triggers",
+      "status": "todo",
+      "depends_on": ["F-015"],
+      "spec_sections": ["3.2", "3.3", "3.4", "8.2"],
+      "summary": "Add project state services for manifest projects: independent Current selections, pin removal/update-to-latest, profile matching and headless status, save-as-profile, auto-apply setting, and trigger classification.",
+      "acceptance": [
+        "Each runtime-manifest project has an independent Current selection of references with optional version IDs; toggles, pin updates, and auto-apply changes persist immediately as project revisions with concurrency checks.",
+        "Profile matching compares enabled item IDs and absence of pins but not resolved content versions; unmatched states are headless; applying the same profile to two projects yields independent match/headless transitions.",
+        "Save Current as profile creates a new named profile with latest-version references, drops pins, and never overwrites an existing profile; profile apply replacement logic is prepared to validate before replacing Current.",
+        "Library item version changes mark unpinned Current references as update-pending and do not affect pinned references; the service computes the affected-project trigger set for Current, item, and credential changes.",
+        "Archived items retain reference blocking, and project state tests cover headless transitions, pins, independent projects, update-pending, save-as-profile, and trigger queries."
+      ],
+      "verification": [
+        "Run project-state tests with two projects and two profiles.",
+        "Pin a version, publish a new item version, and assert one project is pending, the pinned one is unchanged, and profile matching is computed correctly."
+      ]
+    },
+    {
+      "id": "F-020",
+      "phase": 3,
+      "title": "Implement the encrypted credential vault and write-only API",
+      "status": "todo",
+      "depends_on": ["F-010", "F-011"],
+      "spec_sections": ["7.2", "7.3", "7.4", "11"],
+      "summary": "Build credential storage at global and project scope using the Docker-secret master key, AEAD encryption, usage metadata, write-only endpoints, and degraded unavailable states.",
+      "acceptance": [
+        "Credential entries support global values and per-project overrides with unique nonces and authenticated encryption; decryption returns values only to server-side resolution code, never to HTTP serializers.",
+        "The master key is read only from the secret mount and never copied to /data; missing, malformed, or authentication-failing key/ciphertext yields an unavailable vault status without revealing cryptographic details.",
+        "Create/replace/delete/list APIs and bootstrap metadata never return a credential value; replace/delete warnings show usage, and setting/deleting appends metadata-only revisions.",
+        "Values are absent from plaintext database columns, blob files, logs, and error responses; tests use a unique sentinel and inspect all stored/returned/logged data except the ciphertext itself.",
+        "Tests cover global+override lookup, wrong key/tampered ciphertext failure, clearing/replacing entries, concurrent updates, and startup with no key versus an initialized key."
+      ],
+      "verification": [
+        "Run vault unit tests for encryption, tamper detection, scope precedence, and payload serialization.",
+        "Search test data, logs, HTTP payloads, and revisions for the sentinel value and confirm zero plaintext occurrences."
+      ]
+    },
+    {
+      "id": "F-021",
+      "phase": 3,
+      "title": "Implement placeholder parsing, credential resolution, and redaction rules",
+      "status": "todo",
+      "depends_on": ["F-020"],
+      "spec_sections": ["6.3", "7.1", "7.2", "7.4"],
+      "summary": "Implement the secret-reference grammar and resolver for JSON values and UTF-8 files, including escaping, missing/malformed diagnostics, secret-bearing flags, and the kernel's redaction guarantees.",
+      "acceptance": [
+        "The resolver implements {{secret:name}}, name grammar, {{{{...}}}} literal escaping, and exactly one non-recursive substitution pass for UTF-8 text and JSON string nodes; JSON escaping is handled structurally.",
+        "Resolution uses project override then global value, reports every missing or malformed reference by name, and blocks when any valid placeholder would survive rendering.",
+        "Binary inputs are copied unchanged and never scanned; outputs mark files and directories as secret-bearing when any value was substituted, so mode rules can be applied later.",
+        "Preview/diff rendering and diagnostics expose only placeholders/templates and never resolved values, lengths, hashes of short values, or decrypted pre-images.",
+        "Tests cover quotes/newlines in secret values, placeholders inside secrets, escaped literals, malformed/unclosed tokens, missing keys, override precedence, binary bypass, and sentinel absence from previews/errors/logs/revisions."
+      ],
+      "verification": [
+        "Run resolver table-driven tests and a sentinel redaction integration test.",
+        "Render config, Markdown, and binary fixtures and assert content, escaping, secret-bearing flags, and placeholder-only diagnostics."
+      ]
+    },
+    {
+      "id": "F-022",
+      "phase": 4,
+      "title": "Implement deterministic compilation, conflict detection, and preview",
+      "status": "todo",
+      "depends_on": ["F-012", "F-013", "F-014", "F-016", "F-021"],
+      "spec_sections": ["3.5", "6.2", "6.3", "6.8", "8.4"],
+      "summary": "Build the pure compiler from a pinned Current snapshot to a desired managed tree and manifest, including config-root assembly, generated instructions, conflicts, credential resolution, and a no-write preview API.",
+      "acceptance": [
+        "Compilation resolves pinned versions or latest-at-start versions, validates every selected item, and is deterministic for the same versions/credentials; keys are sorted and JSON formatting is two-space with a trailing newline.",
+        "Config blocks produce exactly their root key/value; duplicate keys name every conflicting block and block compilation; instructions is generated as sorted .opencode/context/<slug>.md paths and omitted when empty; all other full-replacement and empty-config rules in SPEC §6.3 hold.",
+        "Desired output contains exactly active context files, agent files, skill directories, and the appropriate managed opencode.json decision; no filesystem or database writes occur during compile, and no staging starts on failure.",
+        "Preview returns logical/unresolved diffs and manifests for UI use without resolved credentials or rendered secret-bearing file bodies.",
+        "The recorded pinned OpenCode version and fixtures verify generated config and metadata accept the intended project-local discovery shapes. Tests cover collisions, pins, missing credentials, deterministic ordering, directory/file outputs, and zero side effects."
+      ],
+      "verification": [
+        "Run compiler unit tests on in-memory domain fixtures, including determinism and conflict matrices.",
+        "Call preview before and after a state change and confirm target mtimes/content and database revision counts are unchanged."
+      ]
+    },
+    {
+      "id": "F-023",
+      "phase": 4,
+      "title": "Implement managed ownership, staging, journaling, and crash recovery",
+      "status": "todo",
+      "depends_on": ["F-010", "F-022"],
+      "spec_sections": ["4.3", "6.4", "6.5", "6.6", "6.7", "6.8"],
+      "summary": "Build the materializer: ownership records, config takeover with encrypted baseline, unmanaged collision checks, owner-only staging, commit protocol, mode management, and idempotent startup recovery.",
+      "acceptance": [
+        "Only paths recorded as managed may be replaced/removed. Other files are untouched, symlinked paths are refused, and unmanaged collisions block before any target write. Config takeover requires an explicit flag and captures an encrypted baseline before first replacement.",
+        "Staging occurs inside the target mount with owner-only permissions, fsyncs files/directories, and records durable non-secret intent and commit point; pre-commit failures leave the target tree byte-identical.",
+        "After commit, recovery and normal completion are idempotent and converge to the desired tree; injected crashes before/after each rename/remove step recover automatically on restart. No staging/backup entry remains after success.",
+        "Apply file/directory modes follow secret-bearing rules (0600/0700 for secret trees, safe executable bits only where allowed); stale managed entries are removed without touching unmanaged siblings.",
+        "Tests cover takeover, unmanaged collisions, symlinks, empty-config replacement, removal of stale skills/agents/context, mode transitions, baseline encryption, cleanup, and recovery at every protocol step."
+      ],
+      "verification": [
+        "Run materializer and fault-injection tests with temporary target directories.",
+        "Crash/restart at each journal stage and compare the resulting tree, modes, ownership records, and leftover temp files with expectations."
+      ]
+    },
+    {
+      "id": "F-024",
+      "phase": 4,
+      "title": "Implement the apply engine and auto-apply queue",
+      "status": "todo",
+      "depends_on": ["F-016", "F-020", "F-023"],
+      "spec_sections": ["3.2", "3.4", "3.5", "6.5", "8.1", "11"],
+      "summary": "Orchestrate explicit applies, profile-apply preflight/replacement, auto-apply triggers and coalescing, per-project serialization, idempotency, apply snapshots, and failure/operation recording.",
+      "acceptance": [
+        "Explicit Apply compiles and stages the current saved state; a successful apply records a snapshot with resolved item versions, file hashes/modes, secret-bearing flags, and Current revision, and never stores a rendered secret-bearing body.",
+        "Apply-profile validates the profile's resulting selection first; preflight failure leaves Current and live files unchanged. On success it replaces Current with latest-version refs, applies regardless of auto-apply setting, and records the source profile.",
+        "Auto-apply covers every trigger in SPEC §3.4, evaluates only affected projects, may coalesce queued requests, serializes per project, and lets a failure in one project leave others unaffected.",
+        "Idempotency keys and expected-state checks prevent duplicate revisions/applies on retry; failed attempts are recorded without secrets; no success is returned before materializer verification/journal completion.",
+        "Tests cover manual vs auto, auto toggle-on with pending work, concurrent requests/coalescing, profile conflicts, preflight-failure atomicity, multi-project independence, retry idempotency, and recovery-blocked status."
+      ],
+      "verification": [
+        "Run apply-service integration tests against temporary projects and the real materializer/data store.",
+        "Exercise manual, auto, profile, concurrent, and failing applies; inspect snapshots, operation logs, and resulting files."
+      ]
+    },
+    {
+      "id": "F-025",
+      "phase": 4,
+      "title": "Implement drift detection and guarded resolution",
+      "status": "todo",
+      "depends_on": ["F-024"],
+      "spec_sections": ["6.7", "7.4", "8.3", "10.5"],
+      "summary": "Detect changes to managed trees after apply, pause auto-apply, and implement explicit overwrite/restore/cancel resolution with encrypted pre-image capture and truthful status.",
+      "acceptance": [
+        "Managed files and trees are compared against the apply snapshot for content hashes, modes, and added/removed entries; missing files, changed files, and added files inside a managed skill tree are drift, while unmanaged entries are not.",
+        "Drift is checked at startup, before every apply, and on project status/history reads. Auto-apply pauses only for the drifted project and does not skip validation checks.",
+        "Explicit apply or restore while drifted is rejected until an explicit resolution action is requested; overwrite/restore capture encrypted pre-images of existing drifted managed content before changing the target, and never follow symlinks.",
+        "Cancel/edit leaves the target untouched. Missing-file drift has no pre-image and says so. A resolution appends an operation record, resumes auto-apply only after successful convergence, and never returns pre-image bytes through the API.",
+        "Tests cover each drift kind, managed-vs-unmanaged additions, paused auto-apply, overwrite, restore-last-applied, cancel, unavailable credentials, encrypted pre-images, and resolution under crash recovery."
+      ],
+      "verification": [
+        "Mutate managed and unmanaged files on temporary targets and inspect drift results, auto-apply pause, and resolution audit records.",
+        "Search logs/responses/revisions for external sentinel content and confirm only encrypted pre-image storage exists."
+      ]
+    },
+    {
+      "id": "F-026",
+      "phase": 4,
+      "title": "Implement project rollback with pinned versions",
+      "status": "todo",
+      "depends_on": ["F-024", "F-025"],
+      "spec_sections": ["3.6", "8.1", "8.2", "8.4"],
+      "summary": "Expose project apply/history snapshots and restore them as new revisions: pin the snapshot's item versions, re-render with current credentials, and apply with normal preflight and recovery.",
+      "acceptance": [
+        "Project history exposes prior successful apply/current snapshots with resolved item versions, managed path summaries, and placeholder-only logical diffs; history is append-only and paginated.",
+        "Restore validates the restored composition, credentials, drift, and target before changing Current or files; preflight failure is atomic, while an I/O failure after preflight leaves the restored pinned Current in place and records/recover the apply failure per SPEC §8.2.",
+        "A successful restore creates new Current/apply revisions linked by restoredFrom, pins every restored item to its historical version, leaves the library, profiles, and other projects unchanged, and uses current credential values.",
+        "Pinned Current continues to block later library updates until Update to latest or a profile apply; unmanaged host files are untouched; a missing current credential blocks restore and names the key.",
+        "Tests cover restore after item updates, credential value changes/deletion, drift before restore, preflight failure, post-preflight I/O recovery, append-only history, and multi-project isolation."
+      ],
+      "verification": [
+        "Run rollback integration tests on temporary projects, changing library versions and credentials between apply and restore.",
+        "Inspect old/new revisions, pinned references, applied files, diffs, and unmanaged file preservation."
+      ]
+    },
+    {
+      "id": "F-027",
+      "phase": 4,
+      "title": "Implement item and profile history restore",
+      "status": "todo",
+      "depends_on": ["F-024", "F-011", "F-012", "F-013", "F-014", "F-015"],
+      "spec_sections": ["8.2", "8.4", "11"],
+      "summary": "Allow appending a new latest item version or a new profile revision from history, with no history rewrites and correct effects on unpinned projects and auto-apply.",
+      "acceptance": [
+        "Restoring an older item version creates a new latest immutable version with the old content/provenance preserved, leaves newer versions in history, and triggers pending/auto-apply updates only for unpinned Current references.",
+        "Restoring an older profile revision creates a new profile revision with the old selection, does not change any project Current, and can make previously matching projects headless.",
+        "Restores are append-only, carry restoredFrom, honor expected-state checks, and redact credential placeholders/values consistently with the rest of the system.",
+        "Archiving is terminal for version 1: restore is rejected for archived items and profiles, while history remains visible and non-archived restores produce new usable versions/revisions.",
+        "Tests cover item restore with pinned and unpinned projects, profile restore changing match/headless status, concurrent stale restores, provenance retention, and immutable old records."
+      ],
+      "verification": [
+        "Restore older item and profile versions across projects in integration tests and inspect history, Current pins, triggers, and UI-facing data."
+      ]
+    },
+    {
+      "id": "F-030",
+      "phase": 5,
+      "title": "Implement pinned public GitHub imports",
+      "status": "todo",
+      "depends_on": ["F-004", "F-013", "F-014"],
+      "spec_sections": ["4.4", "4.6", "9.1", "9.2", "11"],
+      "summary": "Add preview and commit import from public GitHub repositories for one skill bundle or one agent file, pinned to a resolved commit and restricted to allowlisted hosts.",
+      "acceptance": [
+        "The importer parses owner/repo or GitHub URLs plus optional ref/subpath, resolves refs to a full commit SHA, and downloads only from allowlisted GitHub HTTPS hosts through an injectable client with bounded redirects, timeouts, and size/file limits.",
+        "Preview lists resolved commit, discovered candidate item(s)/metadata, and files without creating a library item; commit creates an item with pinned provenance, or a new version when explicitly updating an existing item, and never enables it or alters profiles/projects.",
+        "Ambiguous multi-candidate repositories require an explicit subpath; branch/tag movement never changes an existing version, and no automatic update/background fetch exists.",
+        "Archive extraction reuses the sanitizer and limits for bundles/agent files; private repos, non-GitHub destinations, redirect escapes, rate limits, malformed URLs, missing refs/paths, and oversized downloads fail with clear non-secret errors.",
+        "Tests use a local fake GitHub transport and fixtures for preview/commit/update, redirect/SSRF rejection, defaults, ambiguity, and offline failure without making real network calls."
+      ],
+      "verification": [
+        "Run importer unit/integration tests with the fake transport.",
+        "Import a pinned skill and agent fixture, move a fake branch, and confirm stored versions never change until an explicit update import."
+      ]
+    },
+    {
+      "id": "F-040",
+      "phase": 6,
+      "title": "Build the accessible application shell and typed client",
+      "status": "todo",
+      "depends_on": ["F-004"],
+      "spec_sections": ["4.4", "10.1", "10.6", "11"],
+      "summary": "Create the React shell, visual foundation, navigation, URL-backed project/tab routing, global status, typed API client with CSRF/ETag/idempotency handling, and loading/error infrastructure.",
+      "acceptance": [
+        "The shell serves locally built assets with the required security headers, uses no external CDN/runtime font dependency, and provides consistent design tokens for spacing, typography, color, focus, and light/dark preference.",
+        "Top navigation reaches Projects, Library, Secrets, Access & Help; project and tab selection are URL-reflectable and survive refresh/deep links, with a project switcher showing availability.",
+        "The typed client obtains and sends CSRF tokens, handles ETag conflicts/retryable apply idempotency, and maps shared error codes to user-safe messages without exposing raw server details.",
+        "Global status shows vault, target, and project pending/blocked indicators; an error boundary and route-level loading/empty/error states avoid dead ends.",
+        "Automated component/browser tests cover navigation, deep links, keyboard focus, dialog focus/escape, and error rendering; an automated accessibility check finds no critical violations on shell states."
+      ],
+      "verification": [
+        "Run component and Playwright shell tests with accessibility checks.",
+        "Navigate by keyboard and deep-link to a project/tab, refresh, and simulate API/network failure."
+      ]
+    },
+    {
+      "id": "F-041",
+      "phase": 6,
+      "title": "Build the Library and item-authoring UI",
+      "status": "todo",
+      "depends_on": ["F-040", "F-012", "F-013", "F-022"],
+      "spec_sections": ["10.2", "7.1", "8.2", "8.4"],
+      "summary": "Implement library browsing, config-block/context/agent editors, validation and conflict previews, save/discard versioning, provenance badges, and archive gating.",
+      "acceptance": [
+        "The Library lists non-archived items by category with search/filter, unattached status, reference counts, provenance, and actions to create, edit, view history, and archive only when unreferenced.",
+        "Config-block form edits name, root key, and JSON value with syntax/schema validation, forbidden-key feedback, placeholder highlighting, and a top-level entry preview; context and agent forms provide Markdown editing and server-mapped validation errors.",
+        "Saving creates a version and reports affected projects/pending updates; Discard leaves no revision; concurrent/stale saves surface conflicts instead of overwriting silently.",
+        "Archive actions show referencing profiles/projects and remain disabled until unreferenced; archived items disappear from selectable library views while history remains reachable where specified.",
+        "Browser tests cover create/edit/discard/validation/placeholder preview/archive blocking/history entry points and keyboard operation."
+      ],
+      "verification": [
+        "Run Playwright authoring flows against the test server and verify revisions/database state before and after each save/discard.",
+        "Try invalid JSON, reserved instructions, reserved agent name, and stale edits in the browser and assert field-level feedback."
+      ]
+    },
+    {
+      "id": "F-042",
+      "phase": 6,
+      "title": "Build skill-bundle upload, GitHub import, and file-management UI",
+      "status": "todo",
+      "depends_on": ["F-040", "F-041", "F-014", "F-030"],
+      "spec_sections": ["9", "10.2", "10.6"],
+      "summary": "Provide browser flows for ZIP/folder skill upload, GitHub preview/commit import, bundle browsing and safe text editing, binary handling, provenance, and explicit updates.",
+      "acceptance": [
+        "Users can select a ZIP or folder, see upload/validation progress and field-level rejection reasons, and create a skill item only after ingestion succeeds; temp failures do not leave library entries.",
+        "GitHub import shows parsed repository/ref/subpath, resolved commit, discovered files/candidate metadata in a preview before commit; ambiguity requires selecting a subpath; importing can target a new item or explicit new version of an existing item.",
+        "The skill viewer shows a file tree and metadata/provenance, opens UTF-8 files safely as text for viewing, supports validated editing/add/remove as new versions, and treats binaries as opaque downloads; no execute action exists.",
+        "Imported Markdown/HTML is never injected as raw HTML, previews sanitize active content, and client errors never contain raw server stacks or credential values.",
+        "Playwright tests cover ZIP and folder upload, malicious archive rejection, fake-transport GitHub preview/commit/update, binary download/view behavior, and discard/save."
+      ],
+      "verification": [
+        "Run browser flows for skill upload/import/edit with local fixtures and mocked GitHub transport.",
+        "Verify failing archives and offline GitHub imports recover the UI and leave no items."
+      ]
+    },
+    {
+      "id": "F-043",
+      "phase": 6,
+      "title": "Build the Current workspace, active/inactive sections, and apply bar",
+      "status": "todo",
+      "depends_on": ["F-040", "F-016", "F-022", "F-024", "F-025"],
+      "spec_sections": ["3.2", "3.3", "3.4", "3.5", "6.7", "10.3"],
+      "summary": "Implement the project Current tab with four category sections, Active/Inactive toggles, headless/pinned indicators, conflict and missing-secret feedback, apply/auto-apply bar, and reload guidance.",
+      "acceptance": [
+        "Current shows Config, Context, Skills, Agents sections each split into Active/Inactive with counts, filtering, item cards, accessible toggles, pinned/outdated/conflict/missing-secret badges, and Update to latest.",
+        "Toggles persist Current and update match/headless status; a Save as profile entry point is present; profile tab navigation is available to the profile UI without implying profile edits alter projects.",
+        "The bottom bar shows truthful applied/pending/applying/blocked/drift/unavailable/recovery states, exposes Apply and persisted Auto-apply, disables Apply with a visible reason, and turns auto-apply on with pending work into an immediate attempted apply.",
+        "Key conflicts name all blocks/keys, missing credentials link to Secrets by name, drift links to resolution UI, and every successful apply shows the OpenCode reload guidance without claiming a running session changed.",
+        "Browser tests cover toggling with auto-apply off/on, headless indicator, pin/update, conflict blocking, pending reset on failure, reload guidance, and recovery after refresh mid-operation."
+      ],
+      "verification": [
+        "Run Playwright workspace flows with auto-apply off and on, inspecting Current revisions and live files.",
+        "Create a config-key conflict and missing-secret state in the browser and verify blocking, links, and unchanged target files."
+      ]
+    },
+    {
+      "id": "F-044",
+      "phase": 6,
+      "title": "Build saved-profile tabs and apply-to-project flow",
+      "status": "todo",
+      "depends_on": ["F-043", "F-015"],
+      "spec_sections": ["3.2", "10.1", "10.3"],
+      "summary": "Implement project tabs for every saved profile, immediate template toggling, create/clone/rename/archive, apply-to-project with replacement confirmation, and headless transitions after profile edits.",
+      "acceptance": [
+        "Each non-archived profile has a project tab with the same four Active/Inactive sections; toggles save the template immediately and display the 'projects unchanged until applied' notice.",
+        "Create, clone, rename, archive, and Save Current as profile flows work from the workspace; archived profiles leave the tab set without changing projects.",
+        "Apply to project uses the server's preflight; preflight errors leave Current/files unchanged and name the problem. Success replaces Current with latest refs, applies even with auto-apply off, and updates match state.",
+        "When Current is headless or differs from the profile, applying requires confirmation that local Current changes will be replaced; applying in one project never alters another project.",
+        "Playwright tests cover profile toggle not changing live files, apply with off/on auto-apply, conflict preflight, headless confirmation, archive/tab removal, and independent multi-project state."
+      ],
+      "verification": [
+        "Run Playwright multi-project profile flows and compare project Currents and target files before/after.",
+        "Edit a previously applied profile, verify the project becomes headless, then re-apply and verify new files and pins/match state."
+      ]
+    },
+    {
+      "id": "F-045",
+      "phase": 6,
+      "title": "Build the Secrets page and write-only credential flows",
+      "status": "todo",
+      "depends_on": ["F-040", "F-020", "F-021"],
+      "spec_sections": ["7.2", "7.3", "7.4", "10.4"],
+      "summary": "Implement the Secrets UI for global and per-project credentials, usage display, write-only add/replace/delete, and vault availability states.",
+      "acceptance": [
+        "The page lists credential names, scopes, update times, and item/project usage; filters distinguish globals and per-project overrides, and add/replace/delete warn when references are in use.",
+        "Values use password-style inputs, are cleared after submit, never appear in DOM/text after saving, and are never stored in localStorage/sessionStorage, URLs, or logs.",
+        "Vault available/unavailable states are clear; a missing/tampered key shows remediation guidance without cryptographic details; deletion resulting in missing references is visible in affected items/projects.",
+        "Secret-bearing items display placeholder names and unresolved-reference warnings; links navigate to the relevant authoring view without revealing values.",
+        "Playwright tests use a sentinel value and assert it is absent from rendered text, browser storage, URLs, network response bodies after submission, and console logs."
+      ],
+      "verification": [
+        "Run Playwright credential CRUD and usage flows with a sentinel value.",
+        "Inspect browser storage, DOM, API responses, console, and server logs for the sentinel after submission."
+      ]
+    },
+    {
+      "id": "F-046",
+      "phase": 6,
+      "title": "Build history, rollback, restore, and drift-resolution UI",
+      "status": "todo",
+      "depends_on": ["F-043", "F-044", "F-025", "F-026", "F-027"],
+      "spec_sections": ["6.7", "8", "10.5"],
+      "summary": "Implement project history/diffs and restore, drift dialogs, and item/profile version restore UI with confirmations explaining pinning and current-secret re-resolution.",
+      "acceptance": [
+        "Project history is chronological and paginated, showing applies, profile applications, restores, meaningful Current changes, and failed attempts without secrets; snapshot details show resolved item versions and placeholder-only diffs.",
+        "Project restore confirmation explains pinned versions, current credential use, and missing-key/default drift blocking; success/failure updates history truthfully and shows reload guidance.",
+        "Drift state on the project workspace opens a resolution dialog naming affected paths with Overwrite, Restore last applied, and Cancel/Edit actions; overwrite confirmation mentions encrypted pre-image capture.",
+        "Item and profile history views offer restore, create visible appended history entries, preserve older versions, and report affected transitions (pending updates or headless match changes) without changing unrelated projects.",
+        "Playwright tests cover redacted diffs, restore success/blocked missing credential, drift overwrite/restore/cancel, item/profile restore, and truthful recovery after simulated API failure/refresh."
+      ],
+      "verification": [
+        "Run Playwright history/rollback/drift scenarios against test projects and inspect revisions and target files.",
+        "Put a sentinel in a resolved credential and an external drift file and confirm UI/DOM/API diffs expose neither value."
+      ]
+    },
+    {
+      "id": "F-047",
+      "phase": 6,
+      "title": "Finish onboarding, Access & Help, responsive states, and accessibility",
+      "status": "todo",
+      "depends_on": ["F-040", "F-044", "F-045", "F-046", "F-002", "F-003"],
+      "spec_sections": ["5.3", "5.4", "5.5", "10.1", "10.6"],
+      "summary": "Complete no-project onboarding, read-only access/help information with exact host commands, empty/unavailable/error states, responsive layout, and a full accessibility pass.",
+      "acceptance": [
+        "With no projects, onboarding displays the exact make add-project and make restart commands and cannot offer in-app authorization mutations; unavailable targets are explained without hiding other projects.",
+        "Access & Help accurately describes mounted roles, the restart requirement, OpenCode reload semantics, full replacement, headless/profile behavior, rollback/current-secret behavior, and key loss/backup consequences.",
+        "Empty states exist for library, credentials, history, profiles, uploads, and failed imports with an actionable next step; server/network errors remain readable and never dump raw payloads.",
+        "Layouts remain usable at desktop, tablet, and narrow mobile widths with no horizontal page overflow for primary flows; dialogs and sticky controls do not cover required content.",
+        "Keyboard-only navigation, focus visibility, zoom/reflow, and automated accessibility checks pass for every primary page and dialog without critical/serious violations."
+      ],
+      "verification": [
+        "Run responsive Playwright viewport tests and keyboard flows.",
+        "Run an automated accessibility scan plus a manual checklist over onboarding, workspace, library, secrets, history/drift dialogs, and help."
+      ]
+    },
+    {
+      "id": "F-050",
+      "phase": 7,
+      "title": "Complete the end-to-end, security, and recovery test matrix",
+      "status": "todo",
+      "depends_on": ["F-030", "F-040", "F-041", "F-042", "F-043", "F-044", "F-045", "F-046", "F-047"],
+      "spec_sections": ["4", "6", "7", "8", "9", "10", "11", "12"],
+      "summary": "Consolidate automated real-container E2E, boundary/security, secret-leakage, concurrency, and crash-recovery tests and close coverage gaps for the critical domain modules.",
+      "acceptance": [
+        "A real-container E2E suite covers first run, host add-project/restart/authorized, creating and importing items, editing secrets, applying manually, switching profiles, auto-apply, drift resolution, rollback, item/profile restore, persistence across recreation, and project removal without data loss.",
+        "Security tests assert the running container's mounts and capabilities exactly match SPEC §4.1/§4.5, unmanaged files are preserved, traversal/symlink/archive attacks fail, CSRF/Host/Origin checks hold, and no generic outbound fetch exists.",
+        "Leakage tests with unique sentinels find credentials absent from data plaintext, SQLite rows other than vault ciphertext, revisions, snapshots, previews, diffs, logs, API responses, browser storage, URLs, and DOM after submission; allowed live/staging ciphertext/plaintext locations are explicitly asserted.",
+        "Fault-injection tests cover crashes at each apply-commit step, startup recovery, concurrent applies/toggles, stale tokens, idempotent retries, and missing/tampered vault key; tests are deterministic and invoke no real external network.",
+        "Coverage for compiler, secret resolver, journal/recovery, and access generator is at least 90% branches; the full clean-checkout matrix passes lint, typecheck, unit, integration, browser, production build, and container tests."
+      ],
+      "verification": [
+        "Run the documented full verification command set from a clean checkout with no real network dependency.",
+        "Collect test reports, coverage summaries, docker inspect output, sentinel scan results, and recovery logs for progress.md."
+      ]
+    },
+    {
+      "id": "F-051",
+      "phase": 7,
+      "title": "Write operator documentation and run the release smoke test",
+      "status": "todo",
+      "depends_on": ["F-003", "F-004", "F-050"],
+      "spec_sections": ["5", "7.3", "7.4", "12", "13"],
+      "summary": "Deliver README/operator guidance and a clean release smoke run covering setup, authorization/recreation, backups and key handling, recovery, limitations, and support commands.",
+      "acceptance": [
+        "README/operator docs cover prerequisites, init/start/restart/stop/logs/status, add/remove project, authorized output, first-run onboarding, data/key locations, backup and restore behavior, key-loss consequences, and recovery from blocked/unavailable states.",
+        "Docs accurately explain project-only scope, full replacement, auto-apply vs profile apply, headless/pin behavior, current-secret rollback, OpenCode reload semantics, unmanaged-file guarantees, and all non-goals/limits.",
+        "A release smoke procedure starts from a clean COPY of the repository with no data/key, builds, serves the app, authorizes a project, applies a fixture profile, imports a fixture skill, and recreates the container with persistent state.",
+        "No generated key, credential sentinel, runtime database, or target artifact is committed or included in the image; the repository's ignore/cleanup rules cover them.",
+        "Documentation commands are verified against the actual Makefile and UI labels; screenshots/examples contain no real secrets."
+      ],
+      "verification": [
+        "Execute the README quickstart and release smoke procedure on a clean copy.",
+        "Compare documented commands/messages with make output and confirm ignored/generated files are absent from the image/context."
+      ]
+    },
+    {
+      "id": "F-060",
+      "phase": 8,
+      "title": "Replace the copied web app with the Changent Next.js site foundation and Docker structure",
+      "status": "todo",
+      "depends_on": ["F-051"],
+      "spec_sections": ["14.3", "14.4", "14.6"],
+      "summary": "Gut and replace the legacy project in web/ with a new strict Next.js site foundation, keeping only the general dev/prod Next.js Docker structure and producing a clean, isolated, globally styled shell.",
+      "acceptance": [
+        "All copied legacy code, styles, public assets, favicon, README, .env values, scripts, dependencies, and lockfile entries are removed or replaced; no QR/scanner/barcode/legacy-product names, packages, or content remain in web/ or its dependency tree.",
+        "The retained structure uses web/next-app with dev.Dockerfile and prod.Dockerfile plus web/docker-compose.dev.yml and web/docker-compose.prod.yml. Development mounts source for hot reload; production is a multistage build using Next standalone output, a committed lockfile, a non-root runner, and only built runtime artifacts and public/static files. The redundant non-multistage prod variant may be dropped.",
+        "Compose files use a distinct Changent site service/container identity, no obsolete version key, no pre-created external network, no legacy ENV_VARIABLE values, and no secrets; the site publishes on loopback port 3001 by default via WEB_PORT, has a healthcheck/restart policy, and never mounts application data, keys, host projects, the app Compose file, or the Docker socket.",
+        "The new Next.js/React/TypeScript-strict app has a clean route shell, 404, new Changent design tokens/typography/layout, central public site config with exact default GitHub, download, and site URLs, local-only fonts/assets, CSP/security headers, and lint/typecheck/unit/build scripts. .dockerignore and a public-only .env.example are present and production builds need no secret env input.",
+        "Docker dev and production smoke tests pass for the foundation, content checks prove legacy files/data are gone, and any root Makefile site-dev/site-build/site-up/site-down targets affect only the website and never restart or reconfigure the application."
+      ],
+      "verification": [
+        "Search source, lockfile, public assets, and built output for legacy names/packages/assets and inspect the generated production image contents.",
+        "Build and start the site with both Compose files, request pages/static assets, and confirm the app's containers, mounts, and Make authorization targets are unaffected."
+      ]
+    },
+    {
+      "id": "F-061",
+      "phase": 8,
+      "title": "Design and build the Changent landing page and open-source promotion",
+      "status": "todo",
+      "depends_on": ["F-060"],
+      "spec_sections": ["14.1", "14.2", "14.3", "14.6"],
+      "summary": "Create the new public identity and full landing page that explains Changent, promotes its MIT open-source status, links GitHub/download prominently, and showcases real product visuals and capabilities.",
+      "acceptance": [
+        "The landing page contains a clear Changent hero and purpose statement, real product visual, Download and View on GitHub calls to action, problem/solution framing for multiple OpenCode projects, feature showcase, how-it-works steps, security/local-first section, documentation/examples highlights, MIT open-source section, final CTA, and footer links to Docs, Examples, GitHub, Download, and the MIT license.",
+        "Download defaults to exactly https://github.com/tellscode/changent/releases/latest and View on GitHub to exactly https://github.com/tellscode/changent; both primary actions are visible without scrolling on desktop and at/near the top on mobile, and the GitHub link is repeated in header and footer.",
+        "All product claims match SPEC: independent project-scoped configs, config blocks, context, skills, agents, profiles/headless Current, manual/auto apply, snapshots/rollback, encrypted write-only secrets, safe uploads/GitHub imports, explicit mounts, and OpenCode reload semantics. No hosted service, built-in management, automatic updates, secret reveal, runtime control, or fabricated adoption/testimonial claims appear; OpenCode affiliation is not implied.",
+        "The visual identity is newly designed for Changent (wordmark, palette, typography, layout, diagrams/social art, favicon) with no legacy assets/styles, and product screenshots come from the actual delivered app using safe fixture data with meaningful alt text.",
+        "The page is polished and responsive from narrow mobile to wide desktop, supports light/dark preference, reduced motion, keyboard navigation, visible focus, accessible semantics, and automated checks find no critical/serious accessibility violations. It uses local assets only and includes no tracker or analytics. Tests verify exact external URLs, required sections, mobile/desktop CTA visibility, and content-audit claims."
+      ],
+      "verification": [
+        "Run Playwright landing-page tests on desktop and mobile viewports, including URL/CTA, theme/reduced-motion, keyboard, overflow, and accessibility checks.",
+        "Capture/refresh real app screenshots with fixture data and audit every marketing statement against SPEC and the running product."
+      ]
+    },
+    {
+      "id": "F-062",
+      "phase": 8,
+      "title": "Build the documentation, examples, discovery metadata, and site QA",
+      "status": "todo",
+      "depends_on": ["F-060", "F-061"],
+      "spec_sections": ["14.2", "14.6"],
+      "summary": "Create the complete documentation and copyable examples sections, SEO/OG/discovery assets, 404/theme/responsive behavior, and automated link, accuracy, accessibility, and container verification for the whole site.",
+      "acceptance": [
+        "The docs hub and nested pages cover every topic in SPEC §14.2: getting started/prerequisites, download/first run, add-project/restart/authorized, all item types, profiles/Current/headless/pins/apply/auto-apply, secrets/key handling, skill upload and GitHub import, history/rollback/drift, security/mounts, data/backup/troubleshooting/limitations, FAQ/license links, with sidebar and previous/next navigation.",
+        "The Examples page provides copyable, accurate examples for a root-level provider block, context document, custom agent, skill/import, secret placeholder, and a project/profile/apply workflow using real commands; docs commands and snippets are tested against or generated from the same schemas/constant names as the application fixtures, with no unsupported features or renamed UI concepts.",
+        "SEO and discovery assets are complete: per-page titles/descriptions, canonical URLs derived from configured site URL with a working local default, Open Graph/Twitter images from local assets, sitemap, robots.txt, favicon, and branded 404. All internal routes/anchors resolve and tests reject broken links, unresolved placeholders, and wrong GitHub/download URLs.",
+        "Docs/examples are responsive and accessible with readable code blocks, copy confirmation feedback, light/dark and reduced-motion behavior, keyboard navigation, no external CDNs/trackers, and no real secrets, host paths, or runtime data in source or built assets.",
+        "The complete site passes lint, strict typecheck, production build, responsive/accessibility/link/copy-button Playwright tests, Docker dev/prod smoke tests for landing/docs/examples/404/static assets, and a content audit proving no legacy content, unsupported claims, secret sentinels, or non-local asset dependencies remain."
+      ],
+      "verification": [
+        "Crawl and test the built site on desktop and mobile; validate all routes, anchor links, CTAs, copy controls, metadata, sitemap/robots/OG assets, and accessibility.",
+        "Compare every documented command/example with the current Makefile, shared schemas, and tested app fixtures; build/smoke-test the production site container."
+      ]
+    },
+    {
+      "id": "F-063",
+      "phase": 8,
+      "title": "Add the MIT license, public README, and release/download packaging",
+      "status": "todo",
+      "depends_on": ["F-051", "F-062"],
+      "spec_sections": ["14.1", "14.5", "14.6"],
+      "summary": "Apply MIT licensing across the repository and site, make the README a public product entry point, centralize GitHub/download links, and add tested release packaging and a tag-triggered GitHub Release workflow.",
+      "acceptance": [
+        "The repository root has the standard MIT license text with Copyright (c) 2026 Changent contributors; application and site package manifests declare MIT; third-party notices are preserved where required; no incompatible legacy assets/code remain. The license covers original code, scripts, docs, examples, and website content.",
+        "The public README is a compelling product entry point with the Changent name, visual/screenshot, concise purpose, feature overview, quickstart, links to the site/docs/examples/releases/GitHub, limitations/local-first security, contribution/issue guidance, and a prominent MIT badge/section. Website footer/open-source callout states MIT and links to the repository license text.",
+        "Site config, README, docs, and workflow use the exact canonical GitHub URL https://github.com/tellscode/changent and default download URL https://github.com/tellscode/changent/releases/latest through centralized/public settings, with tests preventing drift.",
+        "A release command builds a versioned source archive and SHA-256 checksum from an explicit allowlist (application, site, docs, Makefile, lockfiles, LICENSE, README); tests verify required files are present and .git, data, secrets/keys, env secrets, runtime/generated files, node_modules, caches, and target artifacts are absent. A tag-triggered GitHub Actions workflow runs the quality gates and attaches the archive/checksum to a release.",
+        "A documented release checklist explains the maintainer's manual tag/push/publish action and post-publish link check; local dry-run verification passes without contacting or modifying the real GitHub repository. Site and docs accurately describe the download as a local source release, not a hosted service or binary installer."
+      ],
+      "verification": [
+        "Run the release dry run on a clean copy, list/test archive contents and checksums, and scan for forbidden files and sentinel secrets.",
+        "Validate license/package metadata, README/site license links, and all GitHub/download URL occurrences with automated tests and a link audit."
+      ]
+    },
+    {
+      "id": "F-052",
+      "phase": 8,
+      "title": "Run the final acceptance audit across the application and website",
+      "status": "todo",
+      "depends_on": ["F-050", "F-051", "F-060", "F-061", "F-062", "F-063"],
+      "spec_sections": ["1.3", "12", "14", "15"],
+      "summary": "Independently audit every application and website feature/spec invariant, rerun both complete verification suites on the final tree, reconcile features.json and progress.md, and record the final completion report.",
+      "acceptance": [
+        "Every other feature has status done with acceptance-level evidence in progress.md; no feature is blocked, in_progress, or supported only by skipped/TODO tests.",
+        "A fresh run of the full app quality gates, E2E/security/recovery suite, production build, container smoke test, website lint/typecheck/build/Playwright/Docker checks, content/link/license audit, and release dry run passes on the final tree after the last code/doc change.",
+        "features.json is valid against its declared structure, dependency references exist and are completed, IDs are unique, and progress.md counts/current focus/next steps match the JSON (35/35 features done).",
+        "An audit of SPEC §4, §6, §7, §8, §13, and §14 finds no unresolved violation or silently changed decision. The site explains only shipped behavior; MIT is present in LICENSE, package metadata, README, and site; legacy web content is gone; GitHub/download links are exact and consistent; docs/examples match the tested application.",
+        "The final progress entry lists application and website test commands/results, coverage, container/mount verification, screenshots/site checks, release archive verification, known limitations limited to documented non-goals, and a clear completion statement."
+      ],
+      "verification": [
+        "Run an independent audit script/checklist over features.json, progress.md, docs/site, license, and spec invariants.",
+        "Rerun both complete clean verification suites and record final outputs in progress.md."
+      ]
+    }
+  ]
+}
