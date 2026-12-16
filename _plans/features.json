@@ -156,7 +156,7 @@
       "id": "F-010",
       "phase": 1,
       "title": "Implement durable storage, migrations, and content-addressed blobs",
-      "status": "todo",
+      "status": "done",
       "depends_on": [
         "F-001"
       ],
