@@ -1,0 +1,49 @@
+# dependencies and build caches
+node_modules/
+.pnpm-store/
+.npm/
+.cache/
+*.tsbuildinfo
+
+# build output
+dist/
+build/
+.next/
+out/
+coverage/
+test-results/
+playwright-report/
+blob-report/
+
+# runtime application data
+data/
+/data/
+.secrets/
+*.key
+generated/
+runtime-access.json
+
+# environment secrets
+.env
+.env.*
+!.env.example
+!.env.public.example
+
+# local tool state
+.vitest/
+.vite/
+.idea/
+.vscode/
+*.log
+.DS_Store
+
+# release artifacts
+release/
+releases/
+*.tar.gz
+*.tar.gz.sha256
+*.zip
+
+# target artifacts
+.opencode/
+targets/

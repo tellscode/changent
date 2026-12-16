@@ -52,9 +52,12 @@
       "id": "F-001",
       "phase": 0,
       "title": "Scaffold the application and quality gates",
-      "status": "todo",
+      "status": "done",
       "depends_on": [],
-      "spec_sections": ["1", "12"],
+      "spec_sections": [
+        "1",
+        "12"
+      ],
       "summary": "Create the TypeScript monorepo, strict tooling, server/web/shared packages, a production multi-stage container, a minimal API health route, and a served SPA placeholder.",
       "acceptance": [
         "The repository has separate server, web, and shared-schema packages with TypeScript strict mode and working dev, build, typecheck, lint, unit-test, and browser-test scripts.",
@@ -72,14 +75,21 @@
       "phase": 0,
       "title": "Build the host access manifest, generator, and container isolation",
       "status": "todo",
-      "depends_on": ["F-001"],
-      "spec_sections": ["4", "5.1", "5.3", "5.4"],
+      "depends_on": [
+        "F-001"
+      ],
+      "spec_sections": [
+        "4",
+        "5.1",
+        "5.3",
+        "5.4"
+      ],
       "summary": "Implement the Python standard-library host tool and access schema that validate access.json, generate docker-compose.yaml and the runtime manifest, initialize the master key, and harden the container.",
       "acceptance": [
         "The access tool supports validated project add/remove, deterministic generation of the Compose file and runtime manifest, and idempotent master-key initialization with 32 random bytes at mode 0600.",
         "Add-project validation covers absolute normalized paths, missing/non-directory paths, duplicate slug/ID/path, case-insensitive slug collisions, and a symlinked or non-directory .opencode; failures leave all artifacts byte-for-byte unchanged.",
         "Add-project creates .opencode only when absent, never modifies existing contents, never starts or recreates a container, and emits a UUID-based container target under /targets/<id>/.opencode.",
-        "Generated Compose contains only the mounts in SPEC §4.1, publishes the app on loopback by default, supplies the key only as a Docker secret, and configures the container user, read-only root filesystem, tmpfs, dropped capabilities, and no-new-privileges.",
+        "Generated Compose contains only the mounts in SPEC \u00a74.1, publishes the app on loopback by default, supplies the key only as a Docker secret, and configures the container user, read-only root filesystem, tmpfs, dropped capabilities, and no-new-privileges.",
         "Host-tool unit tests cover malformed manifests and paths, atomic failure, deterministic output, key-preservation, and mount-list exactness."
       ],
       "verification": [
@@ -92,8 +102,15 @@
       "phase": 0,
       "title": "Implement the Makefile lifecycle and authorization report",
       "status": "todo",
-      "depends_on": ["F-002"],
-      "spec_sections": ["5.2", "5.3", "5.4", "5.5"],
+      "depends_on": [
+        "F-002"
+      ],
+      "spec_sections": [
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
       "summary": "Provide init, start, stop, restart, status, logs, authorized, add-project, remove-project, and test targets with real container recreation and a truthful mount audit.",
       "acceptance": [
         "make restart regenerates artifacts and recreates the container with an up --force-recreate equivalent, never a plain compose restart; source changes are rebuilt and data/host files survive.",
@@ -112,8 +129,15 @@
       "phase": 0,
       "title": "Enforce the local API boundary and single-instance behavior",
       "status": "todo",
-      "depends_on": ["F-003"],
-      "spec_sections": ["4.2", "4.4", "4.5", "11"],
+      "depends_on": [
+        "F-003"
+      ],
+      "spec_sections": [
+        "4.2",
+        "4.4",
+        "4.5",
+        "11"
+      ],
       "summary": "Add the server-side target resolver, loopback/Origin/Host/CSRF protections, security headers, target confinement utilities, and exclusive data-directory lock.",
       "acceptance": [
         "The server binds only the configured internal port, Compose publishes it on loopback, and requests with an unknown Host or cross-origin Origin are rejected; CORS is not enabled.",
@@ -133,8 +157,15 @@
       "phase": 1,
       "title": "Implement durable storage, migrations, and content-addressed blobs",
       "status": "todo",
-      "depends_on": ["F-001"],
-      "spec_sections": ["4.1", "4.3", "11", "12"],
+      "depends_on": [
+        "F-001"
+      ],
+      "spec_sections": [
+        "4.1",
+        "4.3",
+        "11",
+        "12"
+      ],
       "summary": "Build the SQLite-backed metadata store, migration runner, immutable blob store, path-permission layer, and crash-safe blob writes under /data.",
       "acceptance": [
         "Startup creates or migrates the /data database in WAL mode transactionally, with a backup before any destructive migration, and never writes to the application source tree.",
@@ -153,8 +184,14 @@
       "phase": 1,
       "title": "Implement immutable versions, append-only revisions, and concurrency tokens",
       "status": "todo",
-      "depends_on": ["F-010"],
-      "spec_sections": ["8.1", "8.2", "11"],
+      "depends_on": [
+        "F-010"
+      ],
+      "spec_sections": [
+        "8.1",
+        "8.2",
+        "11"
+      ],
       "summary": "Add the revision/version domain primitives used by every feature: monotonic revisions, immutable version records, restore links, ETags/stale-state checks, and redaction-safe revision payload rules.",
       "acceptance": [
         "Creating a version or appending a revision never updates or deletes an earlier record; IDs/sequences are monotonic and stable across restart.",
@@ -173,8 +210,16 @@
       "phase": 2,
       "title": "Implement config-block and context-document library APIs",
       "status": "todo",
-      "depends_on": ["F-011"],
-      "spec_sections": ["3.1", "3.3", "6.2", "7.1", "8.2"],
+      "depends_on": [
+        "F-011"
+      ],
+      "spec_sections": [
+        "3.1",
+        "3.3",
+        "6.2",
+        "7.1",
+        "8.2"
+      ],
       "summary": "Provide backend item services and APIs for root-level config blocks and Markdown context documents, including versioning, validation, archive reference checks, and archive exclusion.",
       "acceptance": [
         "Config blocks accept a display name, immutable slug, one root key, and any JSON value; reject empty/overlong/control-character keys and the reserved key instructions; equal keys are allowed across separate blocks.",
@@ -193,8 +238,14 @@
       "phase": 2,
       "title": "Implement the custom agent library and validation",
       "status": "todo",
-      "depends_on": ["F-011"],
-      "spec_sections": ["1.2", "6.2", "8.2"],
+      "depends_on": [
+        "F-011"
+      ],
+      "spec_sections": [
+        "1.2",
+        "6.2",
+        "8.2"
+      ],
       "summary": "Provide backend item services for custom OpenCode agent Markdown files with pinned-version frontmatter validation, immutable slugs, versioning, and archive protection.",
       "acceptance": [
         "Agent items store one Markdown file with YAML frontmatter, a display name, and an immutable path-safe slug; create/edit/history/archive are available through the API.",
@@ -212,11 +263,18 @@
       "phase": 2,
       "title": "Implement skill-bundle library APIs and safe bundle ingestion",
       "status": "todo",
-      "depends_on": ["F-011"],
-      "spec_sections": ["6.2", "6.6", "9.1", "10.2"],
+      "depends_on": [
+        "F-011"
+      ],
+      "spec_sections": [
+        "6.2",
+        "6.6",
+        "9.1",
+        "10.2"
+      ],
       "summary": "Support skill bundles in the library: safe multipart folder/ZIP ingestion, bundle validation, file listing/viewing/editing, binary handling, executable bits, provenance, and immutable versions.",
       "acceptance": [
-        "A bundle is accepted only with root SKILL.md and valid metadata; all SPEC §6.2 limits are enforced, and symlinks, hard links, special files, absolute/.. or duplicate normalized paths, oversized files/trees, and excess depth/count are rejected before any item is created.",
+        "A bundle is accepted only with root SKILL.md and valid metadata; all SPEC \u00a76.2 limits are enforced, and symlinks, hard links, special files, absolute/.. or duplicate normalized paths, oversized files/trees, and excess depth/count are rejected before any item is created.",
         "ZIP and folder ingestion stream into /data/tmp, use unique quarantine directories, never write outside them, and clean up on success/failure; provenance records source kind, original archive/root name, and timestamp.",
         "Users can list and read bundle files, edit/add/remove UTF-8 text files, read binary metadata/download opaque bytes, and saving any change creates a new immutable version; executable bits are preserved only on safe regular files.",
         "The server never executes or installs bundle content. Binary files are never templated or decoded as text.",
@@ -232,8 +290,16 @@
       "phase": 2,
       "title": "Implement saved profiles as global templates",
       "status": "todo",
-      "depends_on": ["F-012", "F-013", "F-014"],
-      "spec_sections": ["3.1", "3.2", "8.2"],
+      "depends_on": [
+        "F-012",
+        "F-013",
+        "F-014"
+      ],
+      "spec_sections": [
+        "3.1",
+        "3.2",
+        "8.2"
+      ],
       "summary": "Add profile CRUD and selection management: unique named templates, immediate saved revisions, active/inactive derivation, clone/archive, and immutable profile history.",
       "acceptance": [
         "Profiles have a stable ID, unique case-insensitive name, optional description, and enabled item IDs per category; create/rename/clone/archive and toggle add/remove are available through the API.",
@@ -252,8 +318,15 @@
       "phase": 2,
       "title": "Implement per-project Current, headless state, pinning, and apply triggers",
       "status": "todo",
-      "depends_on": ["F-015"],
-      "spec_sections": ["3.2", "3.3", "3.4", "8.2"],
+      "depends_on": [
+        "F-015"
+      ],
+      "spec_sections": [
+        "3.2",
+        "3.3",
+        "3.4",
+        "8.2"
+      ],
       "summary": "Add project state services for manifest projects: independent Current selections, pin removal/update-to-latest, profile matching and headless status, save-as-profile, auto-apply setting, and trigger classification.",
       "acceptance": [
         "Each runtime-manifest project has an independent Current selection of references with optional version IDs; toggles, pin updates, and auto-apply changes persist immediately as project revisions with concurrency checks.",
@@ -272,8 +345,16 @@
       "phase": 3,
       "title": "Implement the encrypted credential vault and write-only API",
       "status": "todo",
-      "depends_on": ["F-010", "F-011"],
-      "spec_sections": ["7.2", "7.3", "7.4", "11"],
+      "depends_on": [
+        "F-010",
+        "F-011"
+      ],
+      "spec_sections": [
+        "7.2",
+        "7.3",
+        "7.4",
+        "11"
+      ],
       "summary": "Build credential storage at global and project scope using the Docker-secret master key, AEAD encryption, usage metadata, write-only endpoints, and degraded unavailable states.",
       "acceptance": [
         "Credential entries support global values and per-project overrides with unique nonces and authenticated encryption; decryption returns values only to server-side resolution code, never to HTTP serializers.",
@@ -292,8 +373,15 @@
       "phase": 3,
       "title": "Implement placeholder parsing, credential resolution, and redaction rules",
       "status": "todo",
-      "depends_on": ["F-020"],
-      "spec_sections": ["6.3", "7.1", "7.2", "7.4"],
+      "depends_on": [
+        "F-020"
+      ],
+      "spec_sections": [
+        "6.3",
+        "7.1",
+        "7.2",
+        "7.4"
+      ],
       "summary": "Implement the secret-reference grammar and resolver for JSON values and UTF-8 files, including escaping, missing/malformed diagnostics, secret-bearing flags, and the kernel's redaction guarantees.",
       "acceptance": [
         "The resolver implements {{secret:name}}, name grammar, {{{{...}}}} literal escaping, and exactly one non-recursive substitution pass for UTF-8 text and JSON string nodes; JSON escaping is handled structurally.",
@@ -312,12 +400,24 @@
       "phase": 4,
       "title": "Implement deterministic compilation, conflict detection, and preview",
       "status": "todo",
-      "depends_on": ["F-012", "F-013", "F-014", "F-016", "F-021"],
-      "spec_sections": ["3.5", "6.2", "6.3", "6.8", "8.4"],
+      "depends_on": [
+        "F-012",
+        "F-013",
+        "F-014",
+        "F-016",
+        "F-021"
+      ],
+      "spec_sections": [
+        "3.5",
+        "6.2",
+        "6.3",
+        "6.8",
+        "8.4"
+      ],
       "summary": "Build the pure compiler from a pinned Current snapshot to a desired managed tree and manifest, including config-root assembly, generated instructions, conflicts, credential resolution, and a no-write preview API.",
       "acceptance": [
         "Compilation resolves pinned versions or latest-at-start versions, validates every selected item, and is deterministic for the same versions/credentials; keys are sorted and JSON formatting is two-space with a trailing newline.",
-        "Config blocks produce exactly their root key/value; duplicate keys name every conflicting block and block compilation; instructions is generated as sorted .opencode/context/<slug>.md paths and omitted when empty; all other full-replacement and empty-config rules in SPEC §6.3 hold.",
+        "Config blocks produce exactly their root key/value; duplicate keys name every conflicting block and block compilation; instructions is generated as sorted .opencode/context/<slug>.md paths and omitted when empty; all other full-replacement and empty-config rules in SPEC \u00a76.3 hold.",
         "Desired output contains exactly active context files, agent files, skill directories, and the appropriate managed opencode.json decision; no filesystem or database writes occur during compile, and no staging starts on failure.",
         "Preview returns logical/unresolved diffs and manifests for UI use without resolved credentials or rendered secret-bearing file bodies.",
         "The recorded pinned OpenCode version and fixtures verify generated config and metadata accept the intended project-local discovery shapes. Tests cover collisions, pins, missing credentials, deterministic ordering, directory/file outputs, and zero side effects."
@@ -332,8 +432,18 @@
       "phase": 4,
       "title": "Implement managed ownership, staging, journaling, and crash recovery",
       "status": "todo",
-      "depends_on": ["F-010", "F-022"],
-      "spec_sections": ["4.3", "6.4", "6.5", "6.6", "6.7", "6.8"],
+      "depends_on": [
+        "F-010",
+        "F-022"
+      ],
+      "spec_sections": [
+        "4.3",
+        "6.4",
+        "6.5",
+        "6.6",
+        "6.7",
+        "6.8"
+      ],
       "summary": "Build the materializer: ownership records, config takeover with encrypted baseline, unmanaged collision checks, owner-only staging, commit protocol, mode management, and idempotent startup recovery.",
       "acceptance": [
         "Only paths recorded as managed may be replaced/removed. Other files are untouched, symlinked paths are refused, and unmanaged collisions block before any target write. Config takeover requires an explicit flag and captures an encrypted baseline before first replacement.",
@@ -352,13 +462,24 @@
       "phase": 4,
       "title": "Implement the apply engine and auto-apply queue",
       "status": "todo",
-      "depends_on": ["F-016", "F-020", "F-023"],
-      "spec_sections": ["3.2", "3.4", "3.5", "6.5", "8.1", "11"],
+      "depends_on": [
+        "F-016",
+        "F-020",
+        "F-023"
+      ],
+      "spec_sections": [
+        "3.2",
+        "3.4",
+        "3.5",
+        "6.5",
+        "8.1",
+        "11"
+      ],
       "summary": "Orchestrate explicit applies, profile-apply preflight/replacement, auto-apply triggers and coalescing, per-project serialization, idempotency, apply snapshots, and failure/operation recording.",
       "acceptance": [
         "Explicit Apply compiles and stages the current saved state; a successful apply records a snapshot with resolved item versions, file hashes/modes, secret-bearing flags, and Current revision, and never stores a rendered secret-bearing body.",
         "Apply-profile validates the profile's resulting selection first; preflight failure leaves Current and live files unchanged. On success it replaces Current with latest-version refs, applies regardless of auto-apply setting, and records the source profile.",
-        "Auto-apply covers every trigger in SPEC §3.4, evaluates only affected projects, may coalesce queued requests, serializes per project, and lets a failure in one project leave others unaffected.",
+        "Auto-apply covers every trigger in SPEC \u00a73.4, evaluates only affected projects, may coalesce queued requests, serializes per project, and lets a failure in one project leave others unaffected.",
         "Idempotency keys and expected-state checks prevent duplicate revisions/applies on retry; failed attempts are recorded without secrets; no success is returned before materializer verification/journal completion.",
         "Tests cover manual vs auto, auto toggle-on with pending work, concurrent requests/coalescing, profile conflicts, preflight-failure atomicity, multi-project independence, retry idempotency, and recovery-blocked status."
       ],
@@ -372,8 +493,15 @@
       "phase": 4,
       "title": "Implement drift detection and guarded resolution",
       "status": "todo",
-      "depends_on": ["F-024"],
-      "spec_sections": ["6.7", "7.4", "8.3", "10.5"],
+      "depends_on": [
+        "F-024"
+      ],
+      "spec_sections": [
+        "6.7",
+        "7.4",
+        "8.3",
+        "10.5"
+      ],
       "summary": "Detect changes to managed trees after apply, pause auto-apply, and implement explicit overwrite/restore/cancel resolution with encrypted pre-image capture and truthful status.",
       "acceptance": [
         "Managed files and trees are compared against the apply snapshot for content hashes, modes, and added/removed entries; missing files, changed files, and added files inside a managed skill tree are drift, while unmanaged entries are not.",
@@ -392,12 +520,20 @@
       "phase": 4,
       "title": "Implement project rollback with pinned versions",
       "status": "todo",
-      "depends_on": ["F-024", "F-025"],
-      "spec_sections": ["3.6", "8.1", "8.2", "8.4"],
+      "depends_on": [
+        "F-024",
+        "F-025"
+      ],
+      "spec_sections": [
+        "3.6",
+        "8.1",
+        "8.2",
+        "8.4"
+      ],
       "summary": "Expose project apply/history snapshots and restore them as new revisions: pin the snapshot's item versions, re-render with current credentials, and apply with normal preflight and recovery.",
       "acceptance": [
         "Project history exposes prior successful apply/current snapshots with resolved item versions, managed path summaries, and placeholder-only logical diffs; history is append-only and paginated.",
-        "Restore validates the restored composition, credentials, drift, and target before changing Current or files; preflight failure is atomic, while an I/O failure after preflight leaves the restored pinned Current in place and records/recover the apply failure per SPEC §8.2.",
+        "Restore validates the restored composition, credentials, drift, and target before changing Current or files; preflight failure is atomic, while an I/O failure after preflight leaves the restored pinned Current in place and records/recover the apply failure per SPEC \u00a78.2.",
         "A successful restore creates new Current/apply revisions linked by restoredFrom, pins every restored item to its historical version, leaves the library, profiles, and other projects unchanged, and uses current credential values.",
         "Pinned Current continues to block later library updates until Update to latest or a profile apply; unmanaged host files are untouched; a missing current credential blocks restore and names the key.",
         "Tests cover restore after item updates, credential value changes/deletion, drift before restore, preflight failure, post-preflight I/O recovery, append-only history, and multi-project isolation."
@@ -412,8 +548,19 @@
       "phase": 4,
       "title": "Implement item and profile history restore",
       "status": "todo",
-      "depends_on": ["F-024", "F-011", "F-012", "F-013", "F-014", "F-015"],
-      "spec_sections": ["8.2", "8.4", "11"],
+      "depends_on": [
+        "F-024",
+        "F-011",
+        "F-012",
+        "F-013",
+        "F-014",
+        "F-015"
+      ],
+      "spec_sections": [
+        "8.2",
+        "8.4",
+        "11"
+      ],
       "summary": "Allow appending a new latest item version or a new profile revision from history, with no history rewrites and correct effects on unpinned projects and auto-apply.",
       "acceptance": [
         "Restoring an older item version creates a new latest immutable version with the old content/provenance preserved, leaves newer versions in history, and triggers pending/auto-apply updates only for unpinned Current references.",
@@ -431,8 +578,18 @@
       "phase": 5,
       "title": "Implement pinned public GitHub imports",
       "status": "todo",
-      "depends_on": ["F-004", "F-013", "F-014"],
-      "spec_sections": ["4.4", "4.6", "9.1", "9.2", "11"],
+      "depends_on": [
+        "F-004",
+        "F-013",
+        "F-014"
+      ],
+      "spec_sections": [
+        "4.4",
+        "4.6",
+        "9.1",
+        "9.2",
+        "11"
+      ],
       "summary": "Add preview and commit import from public GitHub repositories for one skill bundle or one agent file, pinned to a resolved commit and restricted to allowlisted hosts.",
       "acceptance": [
         "The importer parses owner/repo or GitHub URLs plus optional ref/subpath, resolves refs to a full commit SHA, and downloads only from allowlisted GitHub HTTPS hosts through an injectable client with bounded redirects, timeouts, and size/file limits.",
@@ -451,8 +608,15 @@
       "phase": 6,
       "title": "Build the accessible application shell and typed client",
       "status": "todo",
-      "depends_on": ["F-004"],
-      "spec_sections": ["4.4", "10.1", "10.6", "11"],
+      "depends_on": [
+        "F-004"
+      ],
+      "spec_sections": [
+        "4.4",
+        "10.1",
+        "10.6",
+        "11"
+      ],
       "summary": "Create the React shell, visual foundation, navigation, URL-backed project/tab routing, global status, typed API client with CSRF/ETag/idempotency handling, and loading/error infrastructure.",
       "acceptance": [
         "The shell serves locally built assets with the required security headers, uses no external CDN/runtime font dependency, and provides consistent design tokens for spacing, typography, color, focus, and light/dark preference.",
@@ -471,8 +635,18 @@
       "phase": 6,
       "title": "Build the Library and item-authoring UI",
       "status": "todo",
-      "depends_on": ["F-040", "F-012", "F-013", "F-022"],
-      "spec_sections": ["10.2", "7.1", "8.2", "8.4"],
+      "depends_on": [
+        "F-040",
+        "F-012",
+        "F-013",
+        "F-022"
+      ],
+      "spec_sections": [
+        "10.2",
+        "7.1",
+        "8.2",
+        "8.4"
+      ],
       "summary": "Implement library browsing, config-block/context/agent editors, validation and conflict previews, save/discard versioning, provenance badges, and archive gating.",
       "acceptance": [
         "The Library lists non-archived items by category with search/filter, unattached status, reference counts, provenance, and actions to create, edit, view history, and archive only when unreferenced.",
@@ -491,8 +665,17 @@
       "phase": 6,
       "title": "Build skill-bundle upload, GitHub import, and file-management UI",
       "status": "todo",
-      "depends_on": ["F-040", "F-041", "F-014", "F-030"],
-      "spec_sections": ["9", "10.2", "10.6"],
+      "depends_on": [
+        "F-040",
+        "F-041",
+        "F-014",
+        "F-030"
+      ],
+      "spec_sections": [
+        "9",
+        "10.2",
+        "10.6"
+      ],
       "summary": "Provide browser flows for ZIP/folder skill upload, GitHub preview/commit import, bundle browsing and safe text editing, binary handling, provenance, and explicit updates.",
       "acceptance": [
         "Users can select a ZIP or folder, see upload/validation progress and field-level rejection reasons, and create a skill item only after ingestion succeeds; temp failures do not leave library entries.",
@@ -511,8 +694,21 @@
       "phase": 6,
       "title": "Build the Current workspace, active/inactive sections, and apply bar",
       "status": "todo",
-      "depends_on": ["F-040", "F-016", "F-022", "F-024", "F-025"],
-      "spec_sections": ["3.2", "3.3", "3.4", "3.5", "6.7", "10.3"],
+      "depends_on": [
+        "F-040",
+        "F-016",
+        "F-022",
+        "F-024",
+        "F-025"
+      ],
+      "spec_sections": [
+        "3.2",
+        "3.3",
+        "3.4",
+        "3.5",
+        "6.7",
+        "10.3"
+      ],
       "summary": "Implement the project Current tab with four category sections, Active/Inactive toggles, headless/pinned indicators, conflict and missing-secret feedback, apply/auto-apply bar, and reload guidance.",
       "acceptance": [
         "Current shows Config, Context, Skills, Agents sections each split into Active/Inactive with counts, filtering, item cards, accessible toggles, pinned/outdated/conflict/missing-secret badges, and Update to latest.",
@@ -531,8 +727,15 @@
       "phase": 6,
       "title": "Build saved-profile tabs and apply-to-project flow",
       "status": "todo",
-      "depends_on": ["F-043", "F-015"],
-      "spec_sections": ["3.2", "10.1", "10.3"],
+      "depends_on": [
+        "F-043",
+        "F-015"
+      ],
+      "spec_sections": [
+        "3.2",
+        "10.1",
+        "10.3"
+      ],
       "summary": "Implement project tabs for every saved profile, immediate template toggling, create/clone/rename/archive, apply-to-project with replacement confirmation, and headless transitions after profile edits.",
       "acceptance": [
         "Each non-archived profile has a project tab with the same four Active/Inactive sections; toggles save the template immediately and display the 'projects unchanged until applied' notice.",
@@ -551,8 +754,17 @@
       "phase": 6,
       "title": "Build the Secrets page and write-only credential flows",
       "status": "todo",
-      "depends_on": ["F-040", "F-020", "F-021"],
-      "spec_sections": ["7.2", "7.3", "7.4", "10.4"],
+      "depends_on": [
+        "F-040",
+        "F-020",
+        "F-021"
+      ],
+      "spec_sections": [
+        "7.2",
+        "7.3",
+        "7.4",
+        "10.4"
+      ],
       "summary": "Implement the Secrets UI for global and per-project credentials, usage display, write-only add/replace/delete, and vault availability states.",
       "acceptance": [
         "The page lists credential names, scopes, update times, and item/project usage; filters distinguish globals and per-project overrides, and add/replace/delete warn when references are in use.",
@@ -571,8 +783,18 @@
       "phase": 6,
       "title": "Build history, rollback, restore, and drift-resolution UI",
       "status": "todo",
-      "depends_on": ["F-043", "F-044", "F-025", "F-026", "F-027"],
-      "spec_sections": ["6.7", "8", "10.5"],
+      "depends_on": [
+        "F-043",
+        "F-044",
+        "F-025",
+        "F-026",
+        "F-027"
+      ],
+      "spec_sections": [
+        "6.7",
+        "8",
+        "10.5"
+      ],
       "summary": "Implement project history/diffs and restore, drift dialogs, and item/profile version restore UI with confirmations explaining pinning and current-secret re-resolution.",
       "acceptance": [
         "Project history is chronological and paginated, showing applies, profile applications, restores, meaningful Current changes, and failed attempts without secrets; snapshot details show resolved item versions and placeholder-only diffs.",
@@ -591,8 +813,21 @@
       "phase": 6,
       "title": "Finish onboarding, Access & Help, responsive states, and accessibility",
       "status": "todo",
-      "depends_on": ["F-040", "F-044", "F-045", "F-046", "F-002", "F-003"],
-      "spec_sections": ["5.3", "5.4", "5.5", "10.1", "10.6"],
+      "depends_on": [
+        "F-040",
+        "F-044",
+        "F-045",
+        "F-046",
+        "F-002",
+        "F-003"
+      ],
+      "spec_sections": [
+        "5.3",
+        "5.4",
+        "5.5",
+        "10.1",
+        "10.6"
+      ],
       "summary": "Complete no-project onboarding, read-only access/help information with exact host commands, empty/unavailable/error states, responsive layout, and a full accessibility pass.",
       "acceptance": [
         "With no projects, onboarding displays the exact make add-project and make restart commands and cannot offer in-app authorization mutations; unavailable targets are explained without hiding other projects.",
@@ -611,12 +846,31 @@
       "phase": 7,
       "title": "Complete the end-to-end, security, and recovery test matrix",
       "status": "todo",
-      "depends_on": ["F-030", "F-040", "F-041", "F-042", "F-043", "F-044", "F-045", "F-046", "F-047"],
-      "spec_sections": ["4", "6", "7", "8", "9", "10", "11", "12"],
+      "depends_on": [
+        "F-030",
+        "F-040",
+        "F-041",
+        "F-042",
+        "F-043",
+        "F-044",
+        "F-045",
+        "F-046",
+        "F-047"
+      ],
+      "spec_sections": [
+        "4",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12"
+      ],
       "summary": "Consolidate automated real-container E2E, boundary/security, secret-leakage, concurrency, and crash-recovery tests and close coverage gaps for the critical domain modules.",
       "acceptance": [
         "A real-container E2E suite covers first run, host add-project/restart/authorized, creating and importing items, editing secrets, applying manually, switching profiles, auto-apply, drift resolution, rollback, item/profile restore, persistence across recreation, and project removal without data loss.",
-        "Security tests assert the running container's mounts and capabilities exactly match SPEC §4.1/§4.5, unmanaged files are preserved, traversal/symlink/archive attacks fail, CSRF/Host/Origin checks hold, and no generic outbound fetch exists.",
+        "Security tests assert the running container's mounts and capabilities exactly match SPEC \u00a74.1/\u00a74.5, unmanaged files are preserved, traversal/symlink/archive attacks fail, CSRF/Host/Origin checks hold, and no generic outbound fetch exists.",
         "Leakage tests with unique sentinels find credentials absent from data plaintext, SQLite rows other than vault ciphertext, revisions, snapshots, previews, diffs, logs, API responses, browser storage, URLs, and DOM after submission; allowed live/staging ciphertext/plaintext locations are explicitly asserted.",
         "Fault-injection tests cover crashes at each apply-commit step, startup recovery, concurrent applies/toggles, stale tokens, idempotent retries, and missing/tampered vault key; tests are deterministic and invoke no real external network.",
         "Coverage for compiler, secret resolver, journal/recovery, and access generator is at least 90% branches; the full clean-checkout matrix passes lint, typecheck, unit, integration, browser, production build, and container tests."
@@ -631,8 +885,18 @@
       "phase": 7,
       "title": "Write operator documentation and run the release smoke test",
       "status": "todo",
-      "depends_on": ["F-003", "F-004", "F-050"],
-      "spec_sections": ["5", "7.3", "7.4", "12", "13"],
+      "depends_on": [
+        "F-003",
+        "F-004",
+        "F-050"
+      ],
+      "spec_sections": [
+        "5",
+        "7.3",
+        "7.4",
+        "12",
+        "13"
+      ],
       "summary": "Deliver README/operator guidance and a clean release smoke run covering setup, authorization/recreation, backups and key handling, recovery, limitations, and support commands.",
       "acceptance": [
         "README/operator docs cover prerequisites, init/start/restart/stop/logs/status, add/remove project, authorized output, first-run onboarding, data/key locations, backup and restore behavior, key-loss consequences, and recovery from blocked/unavailable states.",
@@ -651,8 +915,14 @@
       "phase": 8,
       "title": "Replace the copied web app with the Changent Next.js site foundation and Docker structure",
       "status": "todo",
-      "depends_on": ["F-051"],
-      "spec_sections": ["14.3", "14.4", "14.6"],
+      "depends_on": [
+        "F-051"
+      ],
+      "spec_sections": [
+        "14.3",
+        "14.4",
+        "14.6"
+      ],
       "summary": "Gut and replace the legacy project in web/ with a new strict Next.js site foundation, keeping only the general dev/prod Next.js Docker structure and producing a clean, isolated, globally styled shell.",
       "acceptance": [
         "All copied legacy code, styles, public assets, favicon, README, .env values, scripts, dependencies, and lockfile entries are removed or replaced; no QR/scanner/barcode/legacy-product names, packages, or content remain in web/ or its dependency tree.",
@@ -671,8 +941,15 @@
       "phase": 8,
       "title": "Design and build the Changent landing page and open-source promotion",
       "status": "todo",
-      "depends_on": ["F-060"],
-      "spec_sections": ["14.1", "14.2", "14.3", "14.6"],
+      "depends_on": [
+        "F-060"
+      ],
+      "spec_sections": [
+        "14.1",
+        "14.2",
+        "14.3",
+        "14.6"
+      ],
       "summary": "Create the new public identity and full landing page that explains Changent, promotes its MIT open-source status, links GitHub/download prominently, and showcases real product visuals and capabilities.",
       "acceptance": [
         "The landing page contains a clear Changent hero and purpose statement, real product visual, Download and View on GitHub calls to action, problem/solution framing for multiple OpenCode projects, feature showcase, how-it-works steps, security/local-first section, documentation/examples highlights, MIT open-source section, final CTA, and footer links to Docs, Examples, GitHub, Download, and the MIT license.",
@@ -691,11 +968,17 @@
       "phase": 8,
       "title": "Build the documentation, examples, discovery metadata, and site QA",
       "status": "todo",
-      "depends_on": ["F-060", "F-061"],
-      "spec_sections": ["14.2", "14.6"],
+      "depends_on": [
+        "F-060",
+        "F-061"
+      ],
+      "spec_sections": [
+        "14.2",
+        "14.6"
+      ],
       "summary": "Create the complete documentation and copyable examples sections, SEO/OG/discovery assets, 404/theme/responsive behavior, and automated link, accuracy, accessibility, and container verification for the whole site.",
       "acceptance": [
-        "The docs hub and nested pages cover every topic in SPEC §14.2: getting started/prerequisites, download/first run, add-project/restart/authorized, all item types, profiles/Current/headless/pins/apply/auto-apply, secrets/key handling, skill upload and GitHub import, history/rollback/drift, security/mounts, data/backup/troubleshooting/limitations, FAQ/license links, with sidebar and previous/next navigation.",
+        "The docs hub and nested pages cover every topic in SPEC \u00a714.2: getting started/prerequisites, download/first run, add-project/restart/authorized, all item types, profiles/Current/headless/pins/apply/auto-apply, secrets/key handling, skill upload and GitHub import, history/rollback/drift, security/mounts, data/backup/troubleshooting/limitations, FAQ/license links, with sidebar and previous/next navigation.",
         "The Examples page provides copyable, accurate examples for a root-level provider block, context document, custom agent, skill/import, secret placeholder, and a project/profile/apply workflow using real commands; docs commands and snippets are tested against or generated from the same schemas/constant names as the application fixtures, with no unsupported features or renamed UI concepts.",
         "SEO and discovery assets are complete: per-page titles/descriptions, canonical URLs derived from configured site URL with a working local default, Open Graph/Twitter images from local assets, sitemap, robots.txt, favicon, and branded 404. All internal routes/anchors resolve and tests reject broken links, unresolved placeholders, and wrong GitHub/download URLs.",
         "Docs/examples are responsive and accessible with readable code blocks, copy confirmation feedback, light/dark and reduced-motion behavior, keyboard navigation, no external CDNs/trackers, and no real secrets, host paths, or runtime data in source or built assets.",
@@ -711,8 +994,15 @@
       "phase": 8,
       "title": "Add the MIT license, public README, and release/download packaging",
       "status": "todo",
-      "depends_on": ["F-051", "F-062"],
-      "spec_sections": ["14.1", "14.5", "14.6"],
+      "depends_on": [
+        "F-051",
+        "F-062"
+      ],
+      "spec_sections": [
+        "14.1",
+        "14.5",
+        "14.6"
+      ],
       "summary": "Apply MIT licensing across the repository and site, make the README a public product entry point, centralize GitHub/download links, and add tested release packaging and a tag-triggered GitHub Release workflow.",
       "acceptance": [
         "The repository root has the standard MIT license text with Copyright (c) 2026 Changent contributors; application and site package manifests declare MIT; third-party notices are preserved where required; no incompatible legacy assets/code remain. The license covers original code, scripts, docs, examples, and website content.",
@@ -731,14 +1021,26 @@
       "phase": 8,
       "title": "Run the final acceptance audit across the application and website",
       "status": "todo",
-      "depends_on": ["F-050", "F-051", "F-060", "F-061", "F-062", "F-063"],
-      "spec_sections": ["1.3", "12", "14", "15"],
+      "depends_on": [
+        "F-050",
+        "F-051",
+        "F-060",
+        "F-061",
+        "F-062",
+        "F-063"
+      ],
+      "spec_sections": [
+        "1.3",
+        "12",
+        "14",
+        "15"
+      ],
       "summary": "Independently audit every application and website feature/spec invariant, rerun both complete verification suites on the final tree, reconcile features.json and progress.md, and record the final completion report.",
       "acceptance": [
         "Every other feature has status done with acceptance-level evidence in progress.md; no feature is blocked, in_progress, or supported only by skipped/TODO tests.",
         "A fresh run of the full app quality gates, E2E/security/recovery suite, production build, container smoke test, website lint/typecheck/build/Playwright/Docker checks, content/link/license audit, and release dry run passes on the final tree after the last code/doc change.",
         "features.json is valid against its declared structure, dependency references exist and are completed, IDs are unique, and progress.md counts/current focus/next steps match the JSON (35/35 features done).",
-        "An audit of SPEC §4, §6, §7, §8, §13, and §14 finds no unresolved violation or silently changed decision. The site explains only shipped behavior; MIT is present in LICENSE, package metadata, README, and site; legacy web content is gone; GitHub/download links are exact and consistent; docs/examples match the tested application.",
+        "An audit of SPEC \u00a74, \u00a76, \u00a77, \u00a78, \u00a713, and \u00a714 finds no unresolved violation or silently changed decision. The site explains only shipped behavior; MIT is present in LICENSE, package metadata, README, and site; legacy web content is gone; GitHub/download links are exact and consistent; docs/examples match the tested application.",
         "The final progress entry lists application and website test commands/results, coverage, container/mount verification, screenshots/site checks, release archive verification, known limitations limited to documented non-goals, and a clear completion statement."
       ],
       "verification": [

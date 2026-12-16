@@ -1,0 +1,35 @@
+{
+  "name": "changent",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Local control panel for project-scoped OpenCode custom configuration",
+  "workspaces": [
+    "packages/shared",
+    "packages/server",
+    "packages/web"
+  ],
+  "scripts": {
+    "dev": "npm run build -w @changent/shared && concurrently -k \"npm run dev -w @changent/server\" \"npm run dev -w @changent/web\"",
+    "dev:server": "npm run build -w @changent/shared && npm run dev -w @changent/server",
+    "dev:web": "npm run build -w @changent/shared && npm run dev -w @changent/web",
+    "build": "npm run build -w @changent/shared && npm run build -w @changent/server && npm run build -w @changent/web",
+    "typecheck": "npm run build -w @changent/shared && npm run typecheck -w @changent/server && npm run typecheck -w @changent/web",
+    "lint": "eslint .",
+    "test": "npm run build -w @changent/shared && npm run test -w @changent/shared && npm run test -w @changent/server && npm run test -w @changent/web",
+    "test:browser": "playwright test",
+    "test:container": "node scripts/container-check.mjs",
+    "test:all": "npm run lint && npm run typecheck && npm run test && npm run build && npm run test:browser && npm run test:container",
+    "clean": "rm -rf packages/shared/dist packages/server/dist packages/web/dist coverage test-results playwright-report"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.17.0",
+    "@playwright/test": "^1.50.0",
+    "concurrently": "^9.1.0",
+    "eslint": "^9.17.0",
+    "globals": "^15.14.0",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.18.0",
+    "vitest": "^2.1.8"
+  }
+}
