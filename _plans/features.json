@@ -128,7 +128,7 @@
       "id": "F-004",
       "phase": 0,
       "title": "Enforce the local API boundary and single-instance behavior",
-      "status": "todo",
+      "status": "done",
       "depends_on": [
         "F-003"
       ],

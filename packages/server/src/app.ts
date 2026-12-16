@@ -3,40 +3,103 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Fastify, { type FastifyInstance } from 'fastify';
 import fastifyStatic from '@fastify/static';
-import { createHealthResponse, makeErrorResponse } from '@changent/shared';
+import {
+  BootstrapResponseSchema,
+  PINNED_OPENCODE_VERSION,
+  createHealthResponse,
+  makeErrorResponse,
+  type BootstrapResponse,
+} from '@changent/shared';
+import type { ServerConfig } from './config.js';
+import { DataDirLock } from './lock.js';
+import { registerErrorHandling, registerSecurity, createCsrfToken } from './security.js';
+import { TargetResolver, TargetUnavailableError } from './targets.js';
 
 export interface AppOptions {
   version?: string;
   spaDir?: string;
   logger?: boolean;
+  config?: ServerConfig;
+  dataDir?: string;
+  acquireLock?: boolean;
+  vaultStatus?: 'available' | 'unavailable';
 }
 
 const PACKAGE_VERSION = '1.0.0';
 
 function defaultSpaDir(): string {
   const here = dirname(fileURLToPath(import.meta.url));
-  // dist/app.js -> packages/server/dist -> repo root -> packages/web/dist
   return resolve(here, '../../web/dist');
 }
 
+function defaultConfig(): ServerConfig {
+  return {
+    port: 0,
+    host: '127.0.0.1',
+    dataDir: resolve('/data'),
+    targetsRoot: resolve('/targets'),
+    manifestPath: resolve('/app/config/access.json'),
+    masterKeyPath: resolve('/run/secrets/app_master_key'),
+    allowedHosts: [],
+    version: PACKAGE_VERSION,
+  };
+}
+
 export async function buildApp(options: AppOptions = {}): Promise<FastifyInstance> {
+  const config = options.config ?? defaultConfig();
+  if (options.version) config.version = options.version;
   const app = Fastify({
     logger: options.logger ?? false,
     bodyLimit: 12 * 1024 * 1024,
   });
 
-  app.addHook('onRequest', async (request, reply) => {
-    reply.header('X-Content-Type-Options', 'nosniff');
-    reply.header('X-Frame-Options', 'DENY');
-    reply.header('Referrer-Policy', 'no-referrer');
-    reply.header(
-      'Content-Security-Policy',
-      "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
-    );
-    reply.header('Cache-Control', 'no-store');
-  });
+  let lock: DataDirLock | undefined;
+  if (options.acquireLock && options.dataDir) {
+    lock = new DataDirLock(options.dataDir);
+    lock.acquire();
+    app.addHook('onClose', async () => {
+      lock?.release();
+    });
+  }
 
-  app.get('/api/health', async () => createHealthResponse(options.version ?? PACKAGE_VERSION));
+  const csrfToken = createCsrfToken();
+  const resolver = new TargetResolver(config.manifestPath, config.targetsRoot);
+  registerSecurity(app, config, csrfToken);
+  registerErrorHandling(app);
+
+  app.get('/api/health', async () => createHealthResponse(options.version ?? config.version));
+  app.get('/api/bootstrap', async (): Promise<BootstrapResponse> => {
+    return BootstrapResponseSchema.parse({
+      csrfToken,
+      version: options.version ?? config.version,
+      opencodeVersion: PINNED_OPENCODE_VERSION,
+      projects: resolver.listProjects(),
+      vault: { status: options.vaultStatus ?? 'unavailable' },
+    });
+  });
+  app.get('/api/projects', async () => ({
+    projects: resolver.listProjects().map((project) => {
+      const target = resolver.resolveProject(project.id);
+      return {
+        ...project,
+        available: target.available,
+        ...(target.reason ? { unavailableReason: target.reason } : {}),
+      };
+    }),
+  }));
+  app.get<{ Params: { projectId: string } }>('/api/projects/:projectId/target-status', async (request) => {
+    const { projectId } = request.params;
+    if (!/^[0-9a-f-]{36}$/i.test(projectId) || projectId.includes('..') || projectId.includes('%')) {
+      throw new TargetUnavailableError('Unknown project target');
+    }
+    const resolution = resolver.resolveProject(projectId);
+    return {
+      id: resolution.project.id,
+      slug: resolution.project.slug,
+      available: resolution.available,
+      ...(resolution.reason ? { reason: resolution.reason } : {}),
+    };
+  });
 
   const spaDir = options.spaDir ?? defaultSpaDir();
   const hasSpa = existsSync(join(spaDir, 'index.html'));
