@@ -113,6 +113,8 @@ export class ProfileService {
     return rows.map((row) => this.summary(row));
   }
 
+  getProfile(profileId: string, includeView?: true): ProfileView;
+  getProfile(profileId: string, includeView: false): ProfileSummary;
   getProfile(profileId: string, includeView = true): ProfileSummary | ProfileView {
     const row = this.row(profileId);
     if (!includeView) return this.summary(row);

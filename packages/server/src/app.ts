@@ -19,6 +19,7 @@ import { createServices, type AppServices } from './services.js';
 import { registerLibraryRoutes } from './routes/library.js';
 import { registerSkillRoutes } from './routes/skills.js';
 import { registerProfileRoutes } from './routes/profiles.js';
+import { registerProjectStateRoutes } from './routes/projects.js';
 
 export interface AppOptions {
   version?: string;
@@ -81,7 +82,7 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
     limits: { fileSize: 30 * 1024 * 1024, files: 1002, fields: 20 },
   });
   const csrfToken = createCsrfToken();
-  const resolver = new TargetResolver(config.manifestPath, config.targetsRoot);
+  const resolver = services?.resolver ?? new TargetResolver(config.manifestPath, config.targetsRoot);
   registerSecurity(app, config, csrfToken);
   registerErrorHandling(app);
 
@@ -109,6 +110,7 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
     registerLibraryRoutes(app, services);
     registerSkillRoutes(app, services);
     registerProfileRoutes(app, services);
+    registerProjectStateRoutes(app, services);
   }
 
   app.get<{ Params: { projectId: string } }>('/api/projects/:projectId/target-status', async (request) => {

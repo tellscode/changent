@@ -97,4 +97,11 @@ export const MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    version: 4,
+    name: 'project_ref_baselines',
+    sql: `
+      ALTER TABLE project_states ADD COLUMN baseline_json TEXT NOT NULL DEFAULT '{}';
+    `,
+  },
 ];

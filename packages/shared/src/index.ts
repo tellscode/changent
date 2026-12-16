@@ -6,6 +6,7 @@ export * from './revisions.js';
 export * from './items.js';
 export * from './skills.js';
 export * from './profiles.js';
+export * from './projects.js';
 
 export const HealthResponseSchema = z.object({
   status: z.literal('ok'),

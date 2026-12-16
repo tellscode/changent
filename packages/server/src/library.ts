@@ -675,6 +675,29 @@ export class LibraryService {
     return this.itemRow(itemId);
   }
 
+  /** Concatenate unresolved template text of the latest version for credential trigger scans. */
+  templateTextForItem(itemId: string): string {
+    const row = this.itemRow(itemId);
+    const latest = this.latestVersionForInternal(itemId);
+    const meta = latest.metadata;
+    if (row.category === 'config') {
+      return JSON.stringify(JSON.parse(this.loadContentBlob(latest)) as JsonValue);
+    }
+    if (row.category === 'context' || row.category === 'agent') {
+      return this.loadContentBlob(latest);
+    }
+    if (row.category === 'skill') {
+      const chunks: string[] = [];
+      for (const file of meta.skillFiles ?? []) {
+        if (file.binary) continue;
+        const data = this.blobs.get(file.hash);
+        if (data) chunks.push(data.toString('utf8'));
+      }
+      return chunks.join('\n');
+    }
+    return '';
+  }
+
   itemExists(itemId: string): boolean {
     return Boolean(this.database.db.prepare('SELECT 1 FROM items WHERE id = ?').get(itemId));
   }

@@ -4,9 +4,9 @@
 | --- | --- |
 | Plan | [`SPEC.md`](./SPEC.md) / [`features.json`](./features.json) / [`PROMPT.md`](./PROMPT.md) |
 | Last updated | 2026-12-16 |
-| Overall | **10 / 35 features done** |
+| Overall | **11 / 35 features done** |
 | Current focus | None |
-| Next eligible feature | **F-016 — Implement per-project Current, headless state, pinning, and apply triggers** |
+| Next eligible feature | **F-020 — Implement the encrypted credential vault and write-only API** |
 
 `features.json` is the authoritative state for each feature. This file records the current focus, evidence, verification history, decisions, blockers, and counts. Counts here must always match the JSON.
 
@@ -16,17 +16,18 @@
 | --- | --- | ---: | ---: |
 | 0 | Foundation and access boundary | 4 | 4 |
 | 1 | Persistence and history | 2 | 2 |
-| 2 | Library, profiles, and project state | 4 | 5 |
+| 2 | Library, profiles, and project state | 5 | 5 |
 | 3 | Credentials | 0 | 2 |
 | 4 | Compilation, apply, and rollback | 0 | 6 |
 | 5 | Imports | 0 | 1 |
 | 6 | User interface | 0 | 8 |
 | 7 | Verification and operator delivery | 0 | 2 |
 | 8 | Promotional website, open-source release, and final closure | 0 | 5 |
-| **Total** | | **10** | **35** |
+| **Total** | | **11** | **35** |
 
 ## Completed
 
+- **F-016 — Per-project Current, headless state, pinning, and apply triggers.** Added shared project-state schemas, baseline column migration, and `ProjectService` for manifest projects: independent per-project Current refs with optional pinned version IDs, immediate persisted toggles/pins/update-to-latest/auto-apply with `rev:<seq>` state tokens and stale-state checks, profile matching by enabled item IDs plus absence of pins (headless otherwise), pending-update detection via recorded baselines (pinned refs unaffected), Save Current as profile (new unique profile, no overwrite), profile-apply preview requiring confirmation on differing/headless/pinned Current, preflight-ready Current replacement with latest refs, applied-version recording, and affected-project trigger sets for item/credential/Current changes including escaped-placeholder exclusion. Added `/api/projects/:projectId` state/toggle/pin/update-to-latest/auto-apply/save-as-profile/preview routes and tests covering two projects, pins, headless transitions, triggers, and profile apply behavior.
 - **F-015 — Saved profiles as global templates.** Added shared profile schemas, `ProfileService` with unique case-insensitive names, optional descriptions, per-category enabled item sets, create/rename/clone/archive, immediate persisted toggles with expected-state `rev:<seq>` tokens and `profile.*` revisions, active/inactive derivation from non-archived library items, archived-item selection blocking, archive always allowed without touching project Current, history pagination, and `/api/profiles` CRUD/toggle/clone/archive/history routes. Tests cover duplicate names, independent selections across profiles, immediate revision history and stale toggles, archive exclusion/blocking, and unchanged project state.
 - **F-014 — Skill-bundle library APIs and safe bundle ingestion.** Added `SkillIngestor` streaming ZIP/folder uploads into unique owner-only `/data/tmp` quarantine directories with cleanup on success/failure, zip-slip/traversal/symlink/special-file/duplicate-NFC/depth/count/per-file 10 MiB/bundle 25 MiB validation, hard-link rejection on scanned trees, bounded extraction, binary detection (never decoded/templated), and executable mode preservation (0644/0755 only). `SkillService` creates skill items from ZIP/folder bundles with sanitized provenance, stores immutable file blobs and deterministic manifests, lists/reads files, serves binary downloads, and edits/adds/removes UTF-8 text files as new immutable versions while preserving binary/executable siblings and requiring valid root `SKILL.md` metadata. Added multipart upload/file/edit APIs and tests for ZIP/folder success, all adversarial cases, binary round-trips, modes, immutable versions, and cleanup.
 - **F-013 — Custom agent library and validation.** Added YAML-frontmatter agent validation (`agent-validation.ts`) pinned to OpenCode 1.19.6 (requires description, validates mode primary/subagent/all, rejects malformed/unclosed frontmatter and reserved built-in agent names, size limit 1 MiB), agent create/edit/version-history/archive through the library service, multipart `.md` upload route with sanitized original filename, provenance (`source: upload`), and validation, plus representative fixtures under `packages/server/test/fixtures/agents/` and `docs/opencode-version.md`. Tests cover valid/malformed/reserved fixtures, version immutability, archive, and multipart upload field-level errors.
@@ -50,6 +51,8 @@ _None._
 
 | Date | Feature | Command | Result |
 | --- | --- | --- | --- |
+| 2026-12-16 | F-016 | `npm run test -w @changent/server` | Pass (50 tests incl. 5 project-state tests: independent Current/matching, pending/pins, save-as-profile, profile preview/replacement, trigger sets) |
+| 2026-12-16 | F-016 | `npm run lint && npm run typecheck && npm run test && npm run build` | Pass |
 | 2026-12-16 | F-015 | `npm run test -w @changent/server` | Pass (45 tests incl. 4 profile tests: names/clone/archive, independent toggles/stale, active-inactive/archive blocking, project isolation) |
 | 2026-12-16 | F-015 | `npm run lint && npm run typecheck && npm run test && npm run build` | Pass |
 | 2026-12-16 | F-014 | `npm run test -w @changent/server` | Pass (41 tests incl. 6 skill tests: ZIP/folder ingestion, limits/attacks, hard link/symlink, binary/exec modes, versioned edits, HTTP upload/download) |

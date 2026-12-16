@@ -20,7 +20,9 @@ export function registerProfileRoutes(app: FastifyInstance, services: AppService
 
   app.get<{ Params: { profileId: string } }>('/api/profiles/:profileId', async (request) => {
     const query = request.query as { view?: string };
-    return services.profiles.getProfile(request.params.profileId, query.view !== 'false');
+    return query.view === 'false'
+      ? services.profiles.getProfile(request.params.profileId, false)
+      : services.profiles.getProfile(request.params.profileId, true);
   });
 
   app.patch<{ Params: { profileId: string } }>('/api/profiles/:profileId', async (request) => {

@@ -2,6 +2,8 @@ import { join } from 'node:path';
 import type { ServerConfig } from './config.js';
 import { LibraryService } from './library.js';
 import { ProfileService } from './profiles.js';
+import { ProjectService } from './projects.js';
+import { TargetResolver } from './targets.js';
 import { SkillIngestor } from './skill-ingest.js';
 import { SkillService } from './skill-service.js';
 import { RevisionService, VersionStore } from './revisions.js';
@@ -16,12 +18,14 @@ export interface AppServices {
   versions: VersionStore;
   library: LibraryService;
   profiles: ProfileService;
+  resolver: TargetResolver;
+  projects: ProjectService;
   ingestor: SkillIngestor;
   skills: SkillService;
   close: () => void;
 }
 
-export function createServices(dataDir: string, _config?: ServerConfig): AppServices {
+export function createServices(dataDir: string, config?: ServerConfig): AppServices {
   const database = new MetadataDatabase({ dataDir });
   const blobs = new BlobStore({ dataDir });
   blobs.cleanupTemps();
@@ -29,6 +33,11 @@ export function createServices(dataDir: string, _config?: ServerConfig): AppServ
   const versions = new VersionStore(database);
   const library = new LibraryService(database, blobs, revisions, versions);
   const profiles = new ProfileService(database, library, revisions);
+  const resolver = new TargetResolver(
+    config?.manifestPath ?? join(dataDir, 'access.json'),
+    config?.targetsRoot ?? join(dataDir, 'targets'),
+  );
+  const projects = new ProjectService(database, revisions, library, profiles, () => resolver.listProjects());
   const ingestor = new SkillIngestor(dataDir);
   const skills = new SkillService(blobs, library, ingestor);
   return {
@@ -39,6 +48,8 @@ export function createServices(dataDir: string, _config?: ServerConfig): AppServ
     versions,
     library,
     profiles,
+    resolver,
+    projects,
     ingestor,
     skills,
     close: () => database.close(),
