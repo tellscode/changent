@@ -344,7 +344,7 @@
       "id": "F-020",
       "phase": 3,
       "title": "Implement the encrypted credential vault and write-only API",
-      "status": "todo",
+      "status": "done",
       "depends_on": [
         "F-010",
         "F-011"

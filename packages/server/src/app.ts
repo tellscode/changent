@@ -20,6 +20,7 @@ import { registerLibraryRoutes } from './routes/library.js';
 import { registerSkillRoutes } from './routes/skills.js';
 import { registerProfileRoutes } from './routes/profiles.js';
 import { registerProjectStateRoutes } from './routes/projects.js';
+import { registerSecretRoutes } from './routes/secrets.js';
 
 export interface AppOptions {
   version?: string;
@@ -88,12 +89,13 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
 
   app.get('/api/health', async () => createHealthResponse(options.version ?? config.version));
   app.get('/api/bootstrap', async (): Promise<BootstrapResponse> => {
+    const vaultStatus = services ? services.vault.status() : { status: options.vaultStatus ?? 'unavailable' };
     return BootstrapResponseSchema.parse({
       csrfToken,
       version: options.version ?? config.version,
       opencodeVersion: PINNED_OPENCODE_VERSION,
       projects: resolver.listProjects(),
-      vault: { status: options.vaultStatus ?? 'unavailable' },
+      vault: { status: vaultStatus.status },
     });
   });
   app.get('/api/projects', async () => ({
@@ -111,6 +113,7 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
     registerSkillRoutes(app, services);
     registerProfileRoutes(app, services);
     registerProjectStateRoutes(app, services);
+    registerSecretRoutes(app, services);
   }
 
   app.get<{ Params: { projectId: string } }>('/api/projects/:projectId/target-status', async (request) => {

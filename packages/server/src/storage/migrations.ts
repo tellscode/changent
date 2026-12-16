@@ -104,4 +104,22 @@ export const MIGRATIONS: Migration[] = [
       ALTER TABLE project_states ADD COLUMN baseline_json TEXT NOT NULL DEFAULT '{}';
     `,
   },
+  {
+    version: 5,
+    name: 'credentials',
+    sql: `
+      CREATE TABLE credentials (
+        name TEXT NOT NULL,
+        scope TEXT NOT NULL CHECK (scope IN ('global', 'project')),
+        project_id TEXT NOT NULL DEFAULT '',
+        ciphertext TEXT NOT NULL,
+        nonce TEXT NOT NULL,
+        auth_tag TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (scope, project_id, name)
+      );
+      CREATE INDEX idx_credentials_name ON credentials(name);
+    `,
+  },
 ];
