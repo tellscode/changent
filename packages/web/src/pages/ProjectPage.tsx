@@ -8,6 +8,7 @@ import {
   type DriftReport,
   type DriftResolutionResult,
   type ItemSummary,
+  type ProfileApplyPreview,
   type ProfileSummary,
   type ProjectRefState,
   type ProjectState,
@@ -71,6 +72,9 @@ export function ProjectPage(props: {
   const [applying, setApplying] = useState(false);
   const [saveProfileOpen, setSaveProfileOpen] = useState(false);
   const [driftDialogOpen, setDriftDialogOpen] = useState(false);
+  const [profileAction, setProfileAction] = useState<
+    { type: 'new' } | { type: 'rename' | 'clone' | 'archive'; profile: ProfileSummary } | null
+  >(null);
   const [selectedProfileView, setSelectedProfileView] = useState<{
     profile: ProfileSummary;
     sections: Record<string, { active: ItemSummary[]; inactive: ItemSummary[] }>;
@@ -284,6 +288,9 @@ export function ProjectPage(props: {
             {profile.name}
           </button>
         ))}
+        <button type="button" className="tab tab-new" onClick={() => setProfileAction({ type: 'new' })}>
+          + New profile
+        </button>
         <button
           type="button"
           className={`tab tab-link${route.name === 'project-history' ? ' active' : ''}`}
@@ -316,7 +323,38 @@ export function ProjectPage(props: {
         />
       ) : route.name === 'project-profile' ? (
         selectedProfileView ? (
-          <ProfileTabNotice profile={selectedProfileView.profile} state={state} onApply={() => navigate(`/projects/${encodeURIComponent(project.id)}/history`)} />
+          <ProfileWorkspace
+            project={{ ...project, name: project.name }}
+            profileView={selectedProfileView}
+            projectState={state}
+            status={status}
+            items={items}
+            busy={busy}
+            onToggleProfile={async (item, enabled) => {
+              const profile = selectedProfileView.profile;
+              setBusy(item.id);
+              setError(null);
+              try {
+                await api.toggleProfileItem(profile.id, { expectedToken: profile.token, itemId: item.id, enabled });
+                setNotice('Profile template updated. No project Current selection or applied files were changed.');
+                await load();
+                props.onProjectsChanged();
+              } catch (err) {
+                await load();
+                setError(err);
+              } finally {
+                setBusy(null);
+              }
+            }}
+            onRename={() => setProfileAction({ type: 'rename', profile: selectedProfileView.profile })}
+            onClone={() => setProfileAction({ type: 'clone', profile: selectedProfileView.profile })}
+            onArchive={() => setProfileAction({ type: 'archive', profile: selectedProfileView.profile })}
+            onApplied={async (message) => {
+              setNotice(message);
+              await refreshAll();
+            }}
+            onError={(err) => setError(err)}
+          />
         ) : (
           <Spinner label="Loading profile" />
         )
@@ -335,6 +373,40 @@ export function ProjectPage(props: {
           onSaved={async (name) => {
             setSaveProfileOpen(false);
             setNotice(`Saved Current as profile "${name}". Existing projects are not changed.`);
+            await refreshAll();
+          }}
+        />
+      ) : null}
+
+      {profileAction ? (
+        <ProfileActionDialog
+          action={profileAction}
+          projectId={project.id}
+          onClose={() => setProfileAction(null)}
+          onCreated={async (profile) => {
+            setProfileAction(null);
+            setNotice(`Created profile "${profile.name}". Applying it to a project is an explicit action.`);
+            await load();
+            props.onProjectsChanged();
+            navigate(`/projects/${encodeURIComponent(project.id)}/profile/${encodeURIComponent(profile.id)}`);
+          }}
+          onRenamed={async (profile) => {
+            setProfileAction(null);
+            setNotice(`Renamed profile to "${profile.name}".`);
+            await load();
+            props.onProjectsChanged();
+          }}
+          onCloned={async (profile) => {
+            setProfileAction(null);
+            setNotice(`Cloned profile as "${profile.name}".`);
+            await load();
+            props.onProjectsChanged();
+            navigate(`/projects/${encodeURIComponent(project.id)}/profile/${encodeURIComponent(profile.id)}`);
+          }}
+          onArchived={async (profile) => {
+            setProfileAction(null);
+            setNotice(`Archived profile "${profile.name}". Project Current selections and files were not changed.`);
+            navigate(`/projects/${encodeURIComponent(project.id)}/current`);
             await refreshAll();
           }}
         />
@@ -504,7 +576,7 @@ function CategorySection(props: {
   missingByItem: Map<string, string[]>;
   busy: string | null;
   onToggle: (item: ItemSummary, enabled: boolean) => void;
-  onUpdateToLatest: (ref: ProjectRefState) => void;
+  onUpdateToLatest?: (ref: ProjectRefState) => void;
 }) {
   const [filter, setFilter] = useState('');
   const label = CATEGORY_LABEL[props.category];
@@ -635,19 +707,280 @@ function ItemCard(props: {
   );
 }
 
-function ProfileTabNotice(props: { profile: ProfileSummary; state: ProjectState; onApply: () => void }) {
+function ProfileWorkspace(props: {
+  project: ProjectSummaryWithAvailability;
+  profileView: {
+    profile: ProfileSummary;
+    sections: Record<string, { active: ItemSummary[]; inactive: ItemSummary[] }>;
+  };
+  projectState: ProjectState;
+  status: ApplyStatus | null;
+  items: ItemSummary[];
+  busy: string | null;
+  onToggleProfile: (item: ItemSummary, enabled: boolean) => Promise<void> | void;
+  onRename: () => void;
+  onClone: () => void;
+  onArchive: () => void;
+  onApplied: (message: string) => Promise<void> | void;
+  onError: (error: unknown) => void;
+}) {
+  const { profile } = props.profileView;
+  const [preview, setPreview] = useState<ProfileApplyPreview | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [actionBusy, setActionBusy] = useState<string | null>(null);
+  const [applyError, setApplyError] = useState<unknown>(null);
+
+  async function applyWithConfirm(confirmReplace: boolean) {
+    setActionBusy('apply');
+    setApplyError(null);
+    try {
+      const result = await api.applyProfile(
+        props.project.id,
+        profile.id,
+        { confirmReplace },
+        makeIdempotencyKey('profile-apply'),
+      );
+      setConfirmOpen(false);
+      setPreview(null);
+      await props.onApplied(
+        `Applied profile "${profile.name}" to project "${props.project.name}". Files were written to disk (snapshot ${result.snapshot.id.slice(0, 12)}…). Restart or reload OpenCode, or start a new session, to pick up the changes; an already-running session is not reloaded or switched.`,
+      );
+    } catch (err) {
+      setConfirmOpen(false);
+      setApplyError(err);
+      props.onError(err);
+    } finally {
+      setActionBusy(null);
+    }
+  }
+
+  async function startApply() {
+    setActionBusy('preview');
+    setApplyError(null);
+    try {
+      const nextPreview = await api.profileApplyPreview(props.project.id, profile.id);
+      setPreview(nextPreview);
+      if (nextPreview.requiresConfirmation) {
+        setConfirmOpen(true);
+      } else {
+        await applyWithConfirm(false);
+      }
+    } catch (err) {
+      setApplyError(err);
+      props.onError(err);
+    } finally {
+      setActionBusy(null);
+    }
+  }
+
+  const currentCount = Object.values<string[]>(preview?.currentEnabled ?? {}).reduce((sum, ids) => sum + ids.length, 0);
+  const desiredCount = Object.values<string[]>(preview?.desiredEnabled ?? {}).reduce((sum, ids) => sum + ids.length, 0);
+
   return (
-    <div className="panel">
-      <h2>{props.profile.name}</h2>
-      <p className="muted">
-        Profile edits are saved templates and never change any project until you explicitly apply the profile to a project.
-      </p>
-      <p>
-        Enabled items: {Object.values(props.profile.enabled).reduce((sum, ids) => sum + ids.length, 0)} · Current{' '}
-        {props.state.headless ? 'is Headless' : `matches ${props.state.matchedProfileName}`}.
-      </p>
-      <Button onClick={props.onApply}>View project history and apply steps</Button>
+    <div className="project-workspace">
+      <div className="panel workspace-summary">
+        <div className="card-title-row">
+          <div>
+            <h2>{profile.name}</h2>
+            {profile.description ? <p className="muted">{profile.description}</p> : null}
+          </div>
+          <div className="inline-actions">
+            <Button onClick={props.onRename}>Rename</Button>
+            <Button onClick={props.onClone}>Clone</Button>
+            <Button variant="danger" onClick={props.onArchive}>
+              Archive
+            </Button>
+          </div>
+        </div>
+        <Notice tone="info" title="Saved template — projects are unchanged">
+          Editing this profile saves the template immediately. No project Current selection or applied files are changed until you choose
+          Apply profile to project.
+        </Notice>
+        <div className="inline-actions">
+          {props.projectState.headless ? (
+            <Badge tone="warn">Project Current is Headless</Badge>
+          ) : (
+            <Badge tone="good">Project Current matches: {props.projectState.matchedProfileName}</Badge>
+          )}
+          <span className="muted small">
+            {profile.revisionCount} revision{profile.revisionCount === 1 ? '' : 's'} · Project auto-apply:{' '}
+            {props.projectState.autoApply ? 'On (for project Current changes only)' : 'Off'}
+          </span>
+        </div>
+        {applyError ? <ErrorBanner error={applyError} /> : null}
+      </div>
+
+      <div className="category-grid">
+        {CATEGORIES.map((category) => (
+          <CategorySection
+            key={category}
+            category={category}
+            activeItems={props.profileView.sections[category]?.active ?? []}
+            inactiveItems={props.profileView.sections[category]?.inactive ?? []}
+            refById={new Map()}
+            conflictItemIds={new Set()}
+            missingByItem={new Map()}
+            busy={props.busy}
+            onToggle={(item, enabled) => void props.onToggleProfile(item, enabled)}
+          />
+        ))}
+      </div>
+
+      <div className="apply-bar" role="region" aria-label="Profile apply bar">
+        <div className="grow">
+          <div className="inline-actions">
+            <strong>Profile template</strong>
+            <Badge>Project auto-apply: {props.projectState.autoApply ? 'On' : 'Off'}</Badge>
+          </div>
+          <p className="muted small">
+            Apply profile to project validates the selection first, replaces this project&apos;s Current with the profile&apos;s latest-version
+            item IDs, and applies immediately even when auto-apply is off. Applying writes files to disk; OpenCode must reload or restart.
+          </p>
+        </div>
+        <Button variant="primary" busy={actionBusy === 'apply' || actionBusy === 'preview'} onClick={() => void startApply()}>
+          Apply profile to project
+        </Button>
+      </div>
+
+      <Dialog
+        open={confirmOpen}
+        title="Replace Current and apply this profile?"
+        onClose={() => setConfirmOpen(false)}
+        footer={
+          <>
+            <Button onClick={() => setConfirmOpen(false)}>Cancel</Button>
+            <Button variant="primary" busy={actionBusy === 'apply'} onClick={() => void applyWithConfirm(true)}>
+              Replace Current and apply
+            </Button>
+          </>
+        }
+      >
+        <p>
+          This project&apos;s Current selection is{' '}
+          {preview?.currentIsHeadless ? 'Headless' : 'different from this profile'} or includes pinned versions. Applying will replace
+          Current with the profile&apos;s selection at latest versions, removing pins and discarding local Current changes that are not saved
+          in a profile.
+        </p>
+        <p className="muted">
+          Current: {currentCount} item(s) · Profile: {desiredCount} item(s). Applying always writes files even when auto-apply is off.
+        </p>
+        <p className="muted">
+          Other projects are not changed. After apply, OpenCode must reload or restart; a running session is not switched automatically.
+        </p>
+      </Dialog>
     </div>
+  );
+}
+
+function ProfileActionDialog(props: {
+  action: { type: 'new' } | { type: 'rename' | 'clone' | 'archive'; profile: ProfileSummary };
+  projectId: string;
+  onClose: () => void;
+  onCreated: (profile: ProfileSummary) => Promise<void> | void;
+  onRenamed: (profile: ProfileSummary) => Promise<void> | void;
+  onCloned: (profile: ProfileSummary) => Promise<void> | void;
+  onArchived: (profile: ProfileSummary) => Promise<void> | void;
+}) {
+  const existing = props.action.type === 'new' ? null : props.action.profile;
+  const [name, setName] = useState(existing ? (props.action.type === 'clone' ? `${existing.name} copy` : existing.name) : '');
+  const [description, setDescription] = useState(existing?.description ?? '');
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function execute() {
+    setBusy(true);
+    setError(null);
+    try {
+      if (props.action.type === 'new') {
+        if (!name.trim()) throw new ApiError('validation_failed', 'Profile name is required.', 400);
+        const created = await api.createProfile({
+          name: name.trim(),
+          ...(description.trim() ? { description: description.trim() } : {}),
+        });
+        await props.onCreated(created);
+      } else if (props.action.type === 'rename') {
+        if (!name.trim()) throw new ApiError('validation_failed', 'Profile name is required.', 400);
+        const renamed = await api.updateProfile(existing!.id, {
+          expectedToken: existing!.token,
+          name: name.trim(),
+          description: description.trim() || null,
+        });
+        await props.onRenamed(renamed);
+      } else if (props.action.type === 'clone') {
+        if (!name.trim()) throw new ApiError('validation_failed', 'Profile name is required.', 400);
+        const cloned = await api.cloneProfile(existing!.id, { expectedToken: existing!.token, name: name.trim() });
+        await props.onCloned(cloned);
+      } else {
+        const archived = await api.archiveProfile(existing!.id, existing!.token);
+        await props.onArchived(archived);
+      }
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const title =
+    props.action.type === 'new'
+      ? 'New profile'
+      : props.action.type === 'rename'
+        ? 'Rename profile'
+        : props.action.type === 'clone'
+          ? 'Clone profile'
+          : `Archive "${existing?.name}"?`;
+
+  return (
+    <Dialog
+      open
+      title={title}
+      onClose={props.onClose}
+      footer={
+        <>
+          <Button onClick={props.onClose}>{props.action.type === 'archive' ? 'Keep profile' : 'Cancel'}</Button>
+          <Button
+            variant={props.action.type === 'archive' ? 'danger' : 'primary'}
+            busy={busy}
+            onClick={() => void execute()}
+          >
+            {props.action.type === 'new'
+              ? 'Create profile'
+              : props.action.type === 'rename'
+                ? 'Save name'
+                : props.action.type === 'clone'
+                  ? 'Clone profile'
+                  : 'Archive profile'}
+          </Button>
+        </>
+      }
+    >
+      {error ? <ErrorBanner error={error} /> : null}
+      {props.action.type === 'archive' ? (
+        <p>
+          Archiving a profile is terminal in version 1: it cannot be edited, restored, unarchived, or applied. It is removed from project
+          tabs, but no project Current selection or applied files are changed. Its history remains visible.
+        </p>
+      ) : (
+        <>
+          <Field label="Profile name" required>
+            <input type="text" value={name} onChange={(event) => setName(event.target.value)} aria-label="Profile name" autoComplete="off" />
+          </Field>
+          {props.action.type !== 'clone' ? (
+            <Field label="Description (optional)">
+              <input
+                type="text"
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+                aria-label="Profile description"
+              />
+            </Field>
+          ) : null}
+          {props.action.type === 'clone' ? (
+            <p className="muted">Cloning copies the current saved selection into a new independent profile. Projects are unchanged.</p>
+          ) : null}
+        </>
+      )}
+    </Dialog>
   );
 }
 

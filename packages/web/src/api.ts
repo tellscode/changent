@@ -626,6 +626,7 @@ export type {
   ItemDetail,
   ItemListResponse,
   ItemSummary,
+  ProfileApplyPreview,
   ProfileSummary,
   ProjectHistoryResponse,
   ProjectRefState,
