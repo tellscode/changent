@@ -1,7 +1,0 @@
-node_modules
-.next
-.git
-playwright-report
-test-results
-.env*
-!env.example
