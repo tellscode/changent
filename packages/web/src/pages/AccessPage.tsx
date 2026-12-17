@@ -65,7 +65,7 @@ export function AccessPage(props: {
       <div className="panel">
         <h2>Host commands and restart requirement</h2>
         <pre className="code-block">
-          <code>{`make add-project NAME=my-project PATH=/absolute/path/to/project
+          <code>{`make add-project NAME=my-project PROJECT_PATH=/absolute/path/to/project
 make restart
 make authorized
 make remove-project NAME=my-project

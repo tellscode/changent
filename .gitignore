@@ -48,5 +48,9 @@ releases/
 *.zip
 
 # target artifacts
-.opencode/
+.opencode/*
+!.opencode/skills/
+.opencode/skills/*
+!.opencode/skills/changent-projects/
+!.opencode/skills/changent-projects/**
 targets/

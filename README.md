@@ -15,14 +15,14 @@ Changent manages configuration files only. It does not run OpenCode, start sessi
 
 ```bash
 make init
-make add-project NAME=my-project PATH=/absolute/path/to/project
+make add-project NAME=my-project PROJECT_PATH=/absolute/path/to/project
 make restart
 make status
 make authorized
 ```
 
 - `make init` creates `data/`, `data/tmp/`, generated artifacts, an empty `access.json` if absent, and a 32-byte random master key at `.secrets/master.key` (mode 0600). It never overwrites an existing key.
-- `make add-project NAME=<slug> PATH=<absolute-project-path>` validates the path and slug, creates `<path>/.opencode` only when absent, updates `access.json`, `docker-compose.yaml`, and `generated/runtime-access.json` atomically, and prints the new project ID plus `make restart`. It never starts, stops, or recreates the container.
+- `make add-project NAME=<slug> PROJECT_PATH=<absolute-project-path>` validates the path and slug, creates `<path>/.opencode` only when absent, updates `access.json`, `docker-compose.yaml`, and `generated/runtime-access.json` atomically, and prints the new project ID plus `make restart`. It never starts, stops, or recreates the container.
 - `make restart` regenerates artifacts, builds the current source, and **recreates** the container with `docker compose up -d --build --force-recreate` so mount changes take effect.
 - `make authorized` lists the application data mount, secret, manifest, and every project target with read-only/read-write mode, then compares them with the running container (`in sync`, `restart required`, or `not running`). It never prints key material or credential values.
 - `make remove-project NAME=<slug>` or `make remove-project ID=<uuid>` revokes authorization without deleting host files or application history and prints `make restart`. Re-adding a removed path creates a new project ID.

@@ -33,7 +33,7 @@ test('first-run onboarding shows exact host commands, empty states, and read-onl
   await startEmptyServer();
   await page.goto('http://127.0.0.1:3199/projects');
   await expect(page.getByRole('heading', { name: 'Authorize your first project' })).toBeVisible();
-  await expect(page.locator('.code-block').first()).toContainText('make add-project NAME=my-project PATH=/absolute/path/to/project');
+  await expect(page.locator('.code-block').first()).toContainText('make add-project NAME=my-project PROJECT_PATH=/absolute/path/to/project');
   await expect(page.locator('.code-block').first()).toContainText('make restart');
   await expect(page.locator('button', { hasText: /add project|remove project/i })).toHaveCount(0);
   await expect(page.getByLabel('Project switcher')).toHaveCount(0);
@@ -58,7 +58,7 @@ test('first-run onboarding shows exact host commands, empty states, and read-onl
     '/data',
     '/app/config/access.json',
     '/run/secrets/app_master_key',
-    'make add-project NAME=my-project PATH=/absolute/path/to/project',
+    'make add-project NAME=my-project PROJECT_PATH=/absolute/path/to/project',
     'make restart',
     'make authorized',
     'make remove-project',

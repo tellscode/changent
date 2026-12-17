@@ -275,7 +275,7 @@ function ProjectsHome(props: {
         <div className="panel onboarding-panel">
           <h2>Add a project on the host</h2>
           <pre className="code-block">
-            <code>{'make add-project NAME=my-project PATH=/absolute/path/to/project\nmake restart'}</code>
+            <code>{'make add-project NAME=my-project PROJECT_PATH=/absolute/path/to/project\nmake restart'}</code>
           </pre>
           <p>
             Then verify the mounts with <code>make authorized</code>. Authorization changes are host-owned and cannot be made from the

@@ -14,8 +14,8 @@ rm -rf "$WORK/data" "$WORK/.secrets" "$WORK/generated" "$WORK/docker-compose.yam
 cd "$WORK"
 mkdir -p "$WORK/host-a" "$WORK/host-b"
 make init
-make add-project NAME=alpha PATH="$WORK/host-a"
-make add-project NAME=beta PATH="$WORK/host-b"
+make add-project NAME=alpha PROJECT_PATH="$WORK/host-a"
+make add-project NAME=beta PROJECT_PATH="$WORK/host-b"
 test -d "$WORK/host-a/.opencode"
 echo "host-a" > "$WORK/host-a/.opencode/unmanaged.txt"
 make authorized | tee /tmp/authorized-before.txt
